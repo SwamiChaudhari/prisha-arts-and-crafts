@@ -36,8 +36,8 @@ export function CategoryGrid({ categories, onCategorySelect }: CategoryGridProps
             className={`group relative flex min-h-[192px] flex-col overflow-hidden rounded-3xl border border-[#ffd0d8] bg-gradient-to-br ${cardGradients[index]} p-3 text-center shadow-[0_8px_22px_rgba(255,111,142,0.09)] transition-transform duration-200 hover:-translate-y-1 hover:shadow-[0_14px_28px_rgba(255,111,142,0.16)] sm:min-h-[218px] sm:p-4`}
           >
             <div className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/55 text-[#ff6482] opacity-0 transition group-hover:opacity-100"><MoveUpRight className="h-4 w-4" /></div>
-            <div className="flex flex-1 items-center justify-center overflow-hidden rounded-2xl">
-              <img src={category.image} alt="" loading="lazy" className="h-full max-h-[148px] w-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-105" />
+            <div className="mx-auto aspect-square w-full max-w-[148px] overflow-hidden rounded-2xl sm:max-w-[170px]">
+              <img src={category.image} alt="" loading="lazy" className="h-full w-full object-cover object-center mix-blend-multiply transition duration-500 group-hover:scale-105" />
             </div>
             <div className="pt-3">
               <h3 className="font-heading text-sm font-bold text-[#502A2E] sm:text-base">{category.name}</h3>
