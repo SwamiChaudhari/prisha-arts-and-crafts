@@ -1,4 +1,5 @@
-import { Menu, Search, X } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { FlaskConical, Gift, Home, Magnet, Menu, Moon, Pencil, Search, ShoppingBag, Smile, Sparkles, X } from 'lucide-react';
 import { LogoMark } from '@/components/LogoMark';
 import { categoryList } from '@/data/products';
 import type { Category } from '@/types/product';
@@ -8,114 +9,93 @@ interface HeaderProps {
   onSearchChange: (value: string) => void;
   isMenuOpen: boolean;
   onMenuToggle: () => void;
+  selectedCategory: Category | 'All';
   onCategorySelect: (category: Category | 'All') => void;
 }
 
-export function Header({
-  searchValue,
-  onSearchChange,
-  isMenuOpen,
-  onMenuToggle,
-  onCategorySelect,
-}: HeaderProps) {
+interface RibbonItem {
+  label: string;
+  category: Category | 'All';
+  icon: LucideIcon;
+}
+
+const ribbonItems: RibbonItem[] = [
+  { label: 'Home', category: 'All', icon: Home },
+  { label: 'Night lamps', category: 'Night lamps', icon: Moon },
+  { label: 'Return gifts', category: 'Return gifts', icon: Gift },
+  { label: 'Custom fridge magnet', category: 'Custom fridge magnet', icon: Magnet },
+  { label: 'Tiffins and bottles', category: 'Tiffins and bottles', icon: FlaskConical },
+  { label: 'Festive specials', category: 'Festive specials', icon: Sparkles },
+  { label: 'Stationery', category: 'Stationery', icon: Pencil },
+  { label: 'Kids corner', category: 'Kids corner', icon: Smile },
+];
+
+export function Header({ searchValue, onSearchChange, isMenuOpen, onMenuToggle, selectedCategory, onCategorySelect }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-[#EFE8E4] bg-[#FAF7F5]/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <a href="#top" className="flex min-w-0 shrink-0 items-center gap-2.5" aria-label="Happiness Store home">
-          <LogoMark size="sm" />
-          <div className="hidden min-[390px]:block">
-            <p className="font-display text-[16px] leading-none text-[#3B2823]">Happiness</p>
-            <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.25em] text-[#D6636C]">Store</p>
+    <header className="sticky top-0 z-40 border-b border-[#FFD6DC] bg-[#FFF8F9]/95 backdrop-blur-md">
+      <div className="mx-auto flex min-h-[82px] max-w-[1480px] items-center gap-4 px-4 py-3 sm:px-7 lg:gap-8 lg:px-10">
+        <a href="#top" className="flex min-w-0 shrink-0 items-center gap-3" aria-label="Happiness Store home">
+          <LogoMark size="md" />
+          <div className="hidden min-[420px]:block">
+            <p className="font-display text-[19px] leading-none text-[#502A2E]">Happiness</p>
+            <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.32em] text-[#FF6F8E]">Store</p>
           </div>
         </a>
 
-        <div className="relative hidden min-w-0 flex-1 md:block md:max-w-md md:mx-auto">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a8882]" />
+        <div className="relative min-w-0 flex-1 lg:max-w-2xl lg:mx-auto">
+          <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#926b72]" />
           <input
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search little joys..."
             aria-label="Search products"
-            className="h-11 w-full rounded-full border border-[#eadfda] bg-white pl-11 pr-11 text-sm text-[#3B2823] outline-none transition placeholder:text-[#a69690] focus:border-[#EA848A] focus:ring-4 focus:ring-[#EA848A]/10"
+            className="h-12 w-full rounded-full border border-[#F6D0D7] bg-white/85 pl-12 pr-12 text-sm text-[#502A2E] shadow-[0_4px_14px_rgba(255,111,142,0.05)] outline-none transition placeholder:text-[#9b7c82] focus:border-[#FF6F8E] focus:ring-4 focus:ring-[#FF6F8E]/10"
           />
           {searchValue && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#7A6560] transition hover:bg-[#f8e8e5] hover:text-[#3B2823]"
-            >
+            <button type="button" onClick={() => onSearchChange('')} aria-label="Clear search" className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#805961] transition hover:bg-[#FFE4E6]">
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <nav aria-label="Main navigation" className="ml-auto hidden items-center gap-6 md:flex">
-          {categoryList.slice(0, 4).map((category) => (
-            <button
-              key={category.name}
-              type="button"
-              onClick={() => onCategorySelect(category.name)}
-              className="text-sm font-semibold text-[#7A6560] transition hover:text-[#D6636C]"
-            >
-              {category.name}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => onCategorySelect('All')}
-            className="min-h-11 rounded-full bg-[#EA848A] px-4 text-sm font-bold text-white shadow-[0_5px_14px_rgba(214,99,108,0.2)] transition hover:bg-[#D6636C]"
-          >
-            Shop all
-          </button>
-        </nav>
-
-        <button
-          type="button"
-          onClick={onMenuToggle}
-          aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
-          className="ml-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#eadfda] text-[#3B2823] transition hover:border-[#EA848A] hover:bg-white md:hidden"
-        >
+        <button type="button" onClick={() => onCategorySelect('All')} className="hidden min-h-12 shrink-0 items-center gap-2 rounded-full bg-[#FF6F8E] px-5 text-sm font-bold text-white shadow-[0_7px_16px_rgba(255,111,142,0.24)] transition hover:bg-[#e95376] active:scale-[0.98] sm:flex">
+          <ShoppingBag className="h-5 w-5" strokeWidth={1.9} />
+          Shop all
+        </button>
+        <button type="button" onClick={onMenuToggle} aria-label={isMenuOpen ? 'Close menu' : 'Open menu'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#F6D0D7] text-[#502A2E] transition hover:bg-[#FFE4E6] sm:hidden">
           {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
-      <div className="border-t border-[#EFE8E4] px-4 py-3 md:hidden">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a8882]" />
-          <input
-            value={searchValue}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search little joys..."
-            aria-label="Search products"
-            className="h-11 w-full rounded-full border border-[#eadfda] bg-white pl-11 pr-11 text-sm text-[#3B2823] outline-none placeholder:text-[#a69690] focus:border-[#EA848A] focus:ring-4 focus:ring-[#EA848A]/10"
-          />
-          {searchValue && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#7A6560] hover:bg-[#f8e8e5]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+      <nav aria-label="Store categories" className="relative border-t border-[#FFD6DC] bg-[#FFF0F2]">
+        <div className="ribbon-fade mx-auto max-w-[1480px] overflow-x-auto px-4 scrollbar-none sm:px-7 lg:px-10">
+          <div className="flex min-w-max items-stretch">
+            {ribbonItems.map(({ label, category, icon: Icon }, index) => {
+              const isActive = selectedCategory === category;
+              const isFestive = category === 'Festive specials';
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => onCategorySelect(category)}
+                  className={`group relative flex min-h-[61px] shrink-0 items-center gap-2 border-r border-[#FFD6DC] px-4 text-[13px] font-semibold transition sm:px-5 lg:px-6 ${index === 0 ? 'border-l' : ''} ${isActive ? 'bg-[#FFE4E6] text-[#FF4F76]' : isFestive ? 'text-[#D94768] hover:bg-[#FFE4E6]' : 'text-[#502A2E] hover:bg-[#FFE4E6]'}`}
+                >
+                  <Icon className={`h-6 w-6 shrink-0 ${isActive || isFestive ? 'text-[#FF5278]' : 'text-[#7b4a55]'} transition-transform group-hover:-translate-y-0.5`} strokeWidth={1.8} />
+                  <span>{label}</span>
+                  {isActive && <span className="absolute inset-x-3 bottom-0 h-1 rounded-t-full bg-[#FF6F8E]" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      </nav>
 
       {isMenuOpen && (
-        <div className="animate-slide-down border-t border-[#EFE8E4] bg-white px-4 py-5 shadow-[0_12px_30px_rgba(59,40,35,0.08)] md:hidden">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[#9a8882]">Browse the good stuff</p>
+        <div className="animate-slide-down border-t border-[#FFD6DC] bg-white px-4 py-5 shadow-[0_12px_30px_rgba(80,42,46,0.1)] sm:hidden">
           <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => onCategorySelect('All')} className="min-h-11 rounded-xl bg-[#FFF0F2] px-3 text-left text-sm font-semibold text-[#502A2E]">Home</button>
             {categoryList.map((category) => (
-              <button
-                key={category.name}
-                type="button"
-                onClick={() => onCategorySelect(category.name)}
-                className="min-h-11 rounded-xl bg-[#FAF7F5] px-3 text-left text-sm font-semibold text-[#3B2823] transition hover:bg-[#f8e8e5]"
-              >
-                {category.name}
-              </button>
+              <button key={category.name} type="button" onClick={() => onCategorySelect(category.name)} className="min-h-11 rounded-xl bg-[#FFF8F9] px-3 text-left text-sm font-semibold text-[#502A2E] transition hover:bg-[#FFE4E6]">{category.name}</button>
             ))}
           </div>
         </div>

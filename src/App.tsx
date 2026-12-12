@@ -8,7 +8,7 @@ import { Hero } from '@/components/Hero';
 import { ProductCard } from '@/components/ProductCard';
 import { SpecialOffers } from '@/components/SpecialOffers';
 import { categoryList, products } from '@/data/products';
-import type { Category, Product } from '@/types/product';
+import type { Category } from '@/types/product';
 
 const categoryNames: Category[] = categoryList.map((category) => category.name);
 const filterCategories: Array<Category | 'All'> = ['All', ...categoryNames];
@@ -48,12 +48,13 @@ function App() {
   const catalogProducts = filteredProducts.filter((product) => !featured.some((item) => item.id === product.id));
 
   return (
-    <div id="top" className="min-h-screen overflow-x-hidden bg-[#FAF7F5] text-[#3B2823]">
+    <div id="top" className="min-h-screen overflow-x-hidden bg-[#FFF8F9] text-[#502A2E]">
       <Header
         searchValue={searchValue}
         onSearchChange={setSearchValue}
         isMenuOpen={isMenuOpen}
         onMenuToggle={() => setIsMenuOpen((isOpen) => !isOpen)}
+        selectedCategory={selectedCategory}
         onCategorySelect={selectCategory}
       />
 
