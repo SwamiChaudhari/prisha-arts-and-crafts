@@ -7,7 +7,7 @@ interface HeroProps {
 
 export function Hero({ onShopNow }: HeroProps) {
   const lampImage = categoryList[0].image;
-  const giftImage = categoryList[1].image;
+  const giftImage = 'https://images.pexels.com/photos/4841374/pexels-photo-4841374.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
   const stationeryImage = categoryList[5].image;
   const vaseImage = 'https://images.pexels.com/photos/29904622/pexels-photo-29904622.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
 
