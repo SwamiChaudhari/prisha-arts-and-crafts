@@ -3,7 +3,7 @@ import type { CategoryInfo, CategoryRecord, Product, ProductRecord, ShippingSlab
 
 const categoryColumns = 'id, name, slug, blurb, image_url, display_order, is_active';
 const productColumns = 'id, category_id, name, slug, description, price, weight_grams, stock_quantity, image_url, badge, is_active';
-const shippingColumns = 'id, zone_name, min_weight_grams, max_weight_grams, shipping_cost';
+const shippingColumns = 'id, zone_name, min_weight_grams, max_weight_grams, shipping_cost, is_active';
 const settingsColumns = 'id, whatsapp_number, store_name, origin_city';
 
 function reportFailure(context: string, error: unknown): never {
@@ -94,6 +94,17 @@ export async function fetchAdminData() {
     shippingSlabs: (shippingResult.data ?? []) as ShippingSlab[],
     settings: settingsResult.data as StoreSettings | null,
   };
+}
+
+export async function fetchShippingSlabs() {
+  const { data, error } = await supabase
+    .from('shipping_slabs')
+    .select(shippingColumns)
+    .eq('is_active', true)
+    .order('min_weight_grams', { ascending: true });
+
+  if (error) reportFailure('Could not load delivery zones.', error);
+  return (data ?? []) as ShippingSlab[];
 }
 
 export async function checkIsAdmin() {

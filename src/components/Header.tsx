@@ -11,6 +11,8 @@ interface HeaderProps {
   selectedCategory: Category | 'All';
   categories: CategoryInfo[];
   onCategorySelect: (category: Category | 'All') => void;
+  cartCount: number;
+  onCartClick: () => void;
 }
 
 const categoryIcons: Record<string, LucideIcon> = {
@@ -23,7 +25,7 @@ const categoryIcons: Record<string, LucideIcon> = {
   'Kids corner': Smile,
 };
 
-export function Header({ searchValue, onSearchChange, isMenuOpen, onMenuToggle, selectedCategory, categories, onCategorySelect }: HeaderProps) {
+export function Header({ searchValue, onSearchChange, isMenuOpen, onMenuToggle, selectedCategory, categories, onCategorySelect, cartCount, onCartClick }: HeaderProps) {
   const ribbonItems = [{ label: 'Home', category: 'All' as const, icon: Home }, ...categories.map((category) => ({ label: category.name, category: category.name, icon: categoryIcons[category.name] ?? Sparkles }))];
 
   return (
@@ -40,6 +42,10 @@ export function Header({ searchValue, onSearchChange, isMenuOpen, onMenuToggle, 
           {searchValue && <button type="button" onClick={() => onSearchChange('')} aria-label="Clear search" className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#805961] transition hover:bg-[#FFE4E6]"><X className="h-4 w-4" /></button>}
         </div>
 
+        <button type="button" onClick={onCartClick} aria-label={`Open cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`} className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#F6D0D7] bg-white text-[#502A2E] transition hover:bg-[#FFE4E6] active:scale-[0.98]">
+          <ShoppingBag className="h-5 w-5" strokeWidth={1.9} />
+          {cartCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF6F8E] px-1 text-[10px] font-bold text-white shadow-sm">{cartCount}</span>}
+        </button>
         <button type="button" onClick={() => onCategorySelect('All')} className="hidden min-h-12 shrink-0 items-center gap-2 rounded-full bg-[#FF6F8E] px-5 text-sm font-bold text-white shadow-[0_7px_16px_rgba(255,111,142,0.24)] transition hover:bg-[#e95376] active:scale-[0.98] sm:flex"><ShoppingBag className="h-5 w-5" strokeWidth={1.9} /> Shop all</button>
         <button type="button" onClick={onMenuToggle} aria-label={isMenuOpen ? 'Close menu' : 'Open menu'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#F6D0D7] text-[#502A2E] transition hover:bg-[#FFE4E6] sm:hidden">{isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
       </div>

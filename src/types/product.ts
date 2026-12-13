@@ -55,6 +55,7 @@ export interface ShippingSlab {
   min_weight_grams: number;
   max_weight_grams: number;
   shipping_cost: number;
+  is_active: boolean;
 }
 
 export interface StoreSettings {
