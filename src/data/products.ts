@@ -278,13 +278,13 @@ export const featuredProducts = products.filter((product) =>
   ['Bestseller', 'Festive pick'].includes(product.badge ?? '')
 );
 
-export function whatsappOrderUrl(product: Product) {
+export function whatsappOrderUrl(product: Pick<Product, 'name' | 'price'>, whatsappNumber = WHATSAPP_NUMBER) {
   const message = `Hi Happiness Store! I'd like to order: ${product.name} — ₹${product.price}. Please share the details.`;
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 }
 
-export function whatsappGeneralUrl() {
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+export function whatsappGeneralUrl(whatsappNumber = WHATSAPP_NUMBER) {
+  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     'Hi Happiness Store! I have a question about your products.'
   )}`;
 }
