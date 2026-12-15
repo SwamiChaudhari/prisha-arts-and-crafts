@@ -65,23 +65,24 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
       return;
     }
     const lines = [
-      `*New Order — ${settings.store_name}*`,
+      `🛍️ NEW ORDER — ${settings.store_name.toUpperCase()} 👍`,
       '',
-      `*Name:* ${name.trim()}`,
-      `*Delivery Address:* ${address.trim()}`,
+      `Name: ${name.trim()}`,
+      `Delivery Address: ${address.trim()}`,
       '',
-      '*Items:*',
+      'Items:',
       ...items.map(
         (item, index) =>
           `${index + 1}. ${item.name} — ${item.quantity} × ${inr(item.price)} = ${inr(item.price * item.quantity)}`
       ),
-      '',
-      `*Subtotal:* ${inr(subtotal)}`,
-      `*Total Weight:* ${totalWeight}g`,
-      zone ? `*Delivery Zone:* ${zone}` : '',
-      `*Shipping:* ${shipping === null ? 'Confirmed on WhatsApp' : inr(shipping)}`,
-      `*Grand Total:* ${inr(grandTotal)}`,
-      note.trim() ? `\n*Note:* ${note.trim()}` : '',
+      '━━━━━━━━━━━━━━━',
+      `Subtotal: ${inr(subtotal)}`,
+      `Total Weight: ${totalWeight}g`,
+      zone ? `Delivery Zone: ${zone}` : '',
+      `Shipping: ${shipping === null ? 'Confirmed on WhatsApp' : inr(shipping)}`,
+      `Grand Total: ${inr(grandTotal)} ✨`,
+      '━━━━━━━━━━━━━━━',
+      note.trim() ? `Note: ${note.trim()} 👍` : '',
     ].filter(Boolean);
     window.open(`https://wa.me/${cleanNumber}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
   };
