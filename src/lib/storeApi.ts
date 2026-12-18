@@ -14,12 +14,12 @@ function reportFailure(context: string, error: unknown): never {
 function toCategoryInfo(row: CategoryRecord): CategoryInfo {
   return {
     id: row.id,
-    name: row.name,
-    slug: row.slug,
-    blurb: row.blurb,
-    image: row.image_url,
-    displayOrder: row.display_order,
-    isActive: row.is_active,
+    name: row.name ?? '',
+    slug: row.slug ?? '',
+    blurb: row.blurb ?? '',
+    image: row.image_url ?? '',
+    displayOrder: row.display_order ?? 0,
+    isActive: Boolean(row.is_active),
   };
 }
 
@@ -27,16 +27,16 @@ function toProduct(row: ProductRecord, categoryMap: Map<string, string>): Produc
   return {
     id: row.id,
     categoryId: row.category_id,
-    slug: row.slug,
-    name: row.name,
+    slug: row.slug ?? '',
+    name: row.name ?? '',
     category: categoryMap.get(row.category_id) ?? 'Other little joys',
-    description: row.description,
-    price: Number(row.price),
-    weight: row.weight_grams,
-    stock: row.stock_quantity,
-    image: row.image_url,
-    badge: row.badge,
-    isActive: row.is_active,
+    description: row.description ?? '',
+    price: Number(row.price ?? 0),
+    weight: Number(row.weight_grams ?? 0),
+    stock: Number(row.stock_quantity ?? 0),
+    image: row.image_url ?? '',
+    badge: row.badge ?? null,
+    isActive: Boolean(row.is_active),
   };
 }
 
@@ -126,7 +126,12 @@ export async function createCategory(input: Omit<CategoryRecord, 'id'>) {
 }
 
 export async function updateCategory(id: string, input: Partial<Omit<CategoryRecord, 'id'>>) {
-  const { data, error } = await supabase.from('categories').update({ ...input, updated_at: new Date().toISOString() }).eq('id', id).select(categoryColumns).maybeSingle();
+  const { data, error } = await supabase
+    .from('categories')
+    .update(input)
+    .eq('id', id)
+    .select(categoryColumns)
+    .maybeSingle();
   if (error || !data) reportFailure('Could not update the category.', error);
   return data as CategoryRecord;
 }
@@ -143,7 +148,12 @@ export async function createProduct(input: Omit<ProductRecord, 'id'>) {
 }
 
 export async function updateProduct(id: string, input: Partial<Omit<ProductRecord, 'id'>>) {
-  const { data, error } = await supabase.from('products').update({ ...input, updated_at: new Date().toISOString() }).eq('id', id).select(productColumns).maybeSingle();
+  const { data, error } = await supabase
+    .from('products')
+    .update({ ...input, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select(productColumns)
+    .maybeSingle();
   if (error || !data) reportFailure('Could not update the product.', error);
   return data as ProductRecord;
 }
@@ -160,7 +170,12 @@ export async function createShippingSlab(input: Omit<ShippingSlab, 'id'>) {
 }
 
 export async function updateShippingSlab(id: string, input: Omit<ShippingSlab, 'id'>) {
-  const { data, error } = await supabase.from('shipping_slabs').update({ ...input, updated_at: new Date().toISOString() }).eq('id', id).select(shippingColumns).maybeSingle();
+  const { data, error } = await supabase
+    .from('shipping_slabs')
+    .update({ ...input, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select(shippingColumns)
+    .maybeSingle();
   if (error || !data) reportFailure('Could not update the shipping slab.', error);
   return data as ShippingSlab;
 }
@@ -171,7 +186,12 @@ export async function deleteShippingSlab(id: string) {
 }
 
 export async function updateStoreSettings(input: Omit<StoreSettings, 'id'>) {
-  const { data, error } = await supabase.from('store_settings').update({ ...input, updated_at: new Date().toISOString() }).eq('id', 1).select(settingsColumns).maybeSingle();
+  const { data, error } = await supabase
+    .from('store_settings')
+    .update({ ...input, updated_at: new Date().toISOString() })
+    .eq('id', 1)
+    .select(settingsColumns)
+    .maybeSingle();
   if (error || !data) reportFailure('Could not update store settings.', error);
   return data as StoreSettings;
 }
