@@ -150,7 +150,7 @@ export async function createProduct(input: Omit<ProductRecord, 'id'>) {
 export async function updateProduct(id: string, input: Partial<Omit<ProductRecord, 'id'>>) {
   const { data, error } = await supabase
     .from('products')
-    .update({ ...input, updated_at: new Date().toISOString() })
+    .update(input)
     .eq('id', id)
     .select(productColumns)
     .maybeSingle();
@@ -172,7 +172,7 @@ export async function createShippingSlab(input: Omit<ShippingSlab, 'id'>) {
 export async function updateShippingSlab(id: string, input: Omit<ShippingSlab, 'id'>) {
   const { data, error } = await supabase
     .from('shipping_slabs')
-    .update({ ...input, updated_at: new Date().toISOString() })
+    .update(input)
     .eq('id', id)
     .select(shippingColumns)
     .maybeSingle();
@@ -188,7 +188,7 @@ export async function deleteShippingSlab(id: string) {
 export async function updateStoreSettings(input: Omit<StoreSettings, 'id'>) {
   const { data, error } = await supabase
     .from('store_settings')
-    .update({ ...input, updated_at: new Date().toISOString() })
+    .update(input)
     .eq('id', 1)
     .select(settingsColumns)
     .maybeSingle();
