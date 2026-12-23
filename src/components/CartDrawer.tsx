@@ -3,6 +3,8 @@ import { MessageCircle, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucid
 import type { ShippingSlab, StoreSettings } from '@/types/product';
 import type { CartItem } from '@/hooks/useCart';
 
+const DEFAULT_WHATSAPP_NUMBER = '918483881691';
+
 interface CartDrawerProps {
   open: boolean;
   items: CartItem[];
@@ -14,6 +16,15 @@ interface CartDrawerProps {
 }
 
 const inr = (value: number) => `₹${value.toLocaleString('en-IN')}`;
+
+function getCartItemThumbnail(item: CartItem): string {
+  const candidate = item as CartItem & { image_url?: string | null; images?: string[] | null };
+  if (Array.isArray(candidate.images) && candidate.images.length > 0) {
+    const first = candidate.images.find((url) => typeof url === 'string' && url.trim().length > 0);
+    if (first) return first.trim();
+  }
+  return candidate.image_url?.trim() || item.image || '';
+}
 
 export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, onRemove }: CartDrawerProps) {
   const [zones, setZones] = useState<string[]>([]);
@@ -50,6 +61,7 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
   const grandTotal = subtotal + (shipping ?? 0);
 
   const placeOrder = () => {
+    setError('');
     if (items.length === 0) return;
     if (!name.trim()) {
       setError('Please add your name so we know who the parcel is for.');
@@ -59,13 +71,13 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
       setError('Please add a delivery address with pincode.');
       return;
     }
-    const cleanNumber = settings.whatsapp_number.replace(/\D/g, '');
+    const cleanNumber = (settings.whatsapp_number || DEFAULT_WHATSAPP_NUMBER).replace(/\D/g, '');
     if (!cleanNumber) {
       setError('The store WhatsApp number is not set up yet. Please contact us directly.');
       return;
     }
     const lines = [
-      `🛍️ NEW ORDER — ${settings.store_name.toUpperCase()} 👍`,
+      `🛍️ NEW ORDER — ${(settings.store_name || 'Happiness Store').toUpperCase()} 👍`,
       '',
       `Name: ${name.trim()}`,
       `Delivery Address: ${address.trim()}`,
@@ -111,7 +123,7 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
             <ul className="space-y-3">
               {items.map((item) => (
                 <li key={item.productId} className="flex gap-3 rounded-2xl border border-[#FFD6DC] bg-white p-3">
-                  <img src={item.image} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                  <img src={getCartItemThumbnail(item)} alt={item.name} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-[#502A2E]">{item.name}</p>
                     <p className="mt-0.5 text-xs text-[#805961]">{inr(item.price)} · {item.weight}g each</p>

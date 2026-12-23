@@ -23,10 +23,18 @@ import type { CategoryRecord, ProductRecord, ShippingSlab, StoreSettings } from 
 type AdminTab = 'products' | 'categories' | 'shipping' | 'settings';
 type AuthMode = 'login' | 'signup';
 
+const MAX_PRODUCT_IMAGES = 5;
+
 const inputClass =
   'h-11 w-full rounded-xl border border-[#f0c5ce] bg-white px-3 text-sm text-[#502A2E] outline-none transition focus:border-[#FF6F8E] focus:ring-4 focus:ring-[#FF6F8E]/10';
 const labelClass = 'block text-xs font-bold text-[#502A2E]';
 const emptySettings: StoreSettings = { id: 1, whatsapp_number: '', store_name: 'Happiness Store', origin_city: 'Pune' };
+
+type ProductWithGallery = ProductRecord & {
+  images?: string[] | null;
+  cover_image?: string | null;
+  display_image_count?: number | null;
+};
 
 function safeTrim(value: string | null | undefined): string {
   return (value ?? '').trim();
@@ -52,6 +60,32 @@ function normalizeCategories(items: CategoryRecord[]): CategoryRecord[] {
 
 function genericError() {
   return 'Something went wrong. Please try again.';
+}
+
+function getProductImagesList(product: ProductRecord | null): string[] {
+  if (!product) return [];
+  const extended = product as ProductWithGallery;
+  const raw = Array.isArray(extended.images)
+    ? extended.images
+    : product.image_url
+      ? [product.image_url]
+      : [];
+  const unique = Array.from(new Set(raw.map((url) => safeTrim(url)).filter(Boolean))).slice(0, MAX_PRODUCT_IMAGES);
+  const cover = safeTrim(extended.cover_image) || safeTrim(product.image_url);
+  if (cover && unique.includes(cover)) {
+    return [cover, ...unique.filter((url) => url !== cover)];
+  }
+  return unique;
+}
+
+function getProductDisplayCount(product: ProductRecord | null, galleryLength: number): number {
+  if (galleryLength <= 0) return 0;
+  const extended = product as ProductWithGallery | null;
+  const rawCount = extended?.display_image_count;
+  if (typeof rawCount === 'number' && Number.isFinite(rawCount)) {
+    return Math.max(1, Math.min(galleryLength, Math.trunc(rawCount)));
+  }
+  return galleryLength;
 }
 
 function AuthScreen({
@@ -217,6 +251,7 @@ function ProductModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const initialImages = useMemo(() => getProductImagesList(editing), [editing]);
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? categories[0]?.id ?? '');
@@ -224,11 +259,115 @@ function ProductModal({
   const [weight, setWeight] = useState(editing ? String(editing.weight_grams ?? '') : '');
   const [stock, setStock] = useState(editing ? String(editing.stock_quantity ?? '') : '');
   const [badge, setBadge] = useState(editing?.badge ?? '');
-  const [imageUrl] = useState(editing?.image_url ?? '');
+  const [images, setImages] = useState<string[]>(initialImages);
+  const [displayCount, setDisplayCount] = useState<number>(() =>
+    getProductDisplayCount(editing, initialImages.length) || MAX_PRODUCT_IMAGES,
+  );
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [urlInput, setUrlInput] = useState('');
   const [isActive, setIsActive] = useState(editing?.is_active ?? true);
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const pendingPreviews = useMemo(
+    () => pendingFiles.map((file) => ({ file, url: URL.createObjectURL(file) })),
+    [pendingFiles],
+  );
+
+  useEffect(() => {
+    return () => {
+      pendingPreviews.forEach((item) => URL.revokeObjectURL(item.url));
+    };
+  }, [pendingPreviews]);
+
+  const totalSlotsUsed = images.length + pendingFiles.length;
+
+  useEffect(() => {
+    if (totalSlotsUsed > 0 && displayCount > totalSlotsUsed) {
+      setDisplayCount(totalSlotsUsed);
+    }
+  }, [totalSlotsUsed, displayCount]);
+
+  const handleFilesSelected = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const incoming = Array.from(files);
+    const remaining = MAX_PRODUCT_IMAGES - totalSlotsUsed;
+    if (remaining <= 0) {
+      setError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`);
+      return;
+    }
+    if (incoming.length > remaining) {
+      setError(`Only ${remaining} more image(s) can be added (max ${MAX_PRODUCT_IMAGES}).`);
+    } else {
+      setError('');
+    }
+    const accepted = incoming.slice(0, remaining);
+    setPendingFiles((prev) => {
+      const next = [...prev, ...accepted];
+      setDisplayCount((current) => Math.max(current, Math.min(MAX_PRODUCT_IMAGES, images.length + next.length)));
+      return next;
+    });
+  };
+
+  const addImageUrl = () => {
+    const trimmed = safeTrim(urlInput);
+    if (!trimmed) return;
+    if (totalSlotsUsed >= MAX_PRODUCT_IMAGES) {
+      setError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`);
+      return;
+    }
+    if (images.includes(trimmed)) {
+      setError('That image URL is already in the gallery.');
+      return;
+    }
+    setError('');
+    setImages((prev) => {
+      const next = [...prev, trimmed];
+      setDisplayCount((current) => Math.max(current, Math.min(MAX_PRODUCT_IMAGES, next.length + pendingFiles.length)));
+      return next;
+    });
+    setUrlInput('');
+  };
+
+  const removeSavedImage = (index: number) => {
+    setImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const removePendingFile = (index: number) => {
+    setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const promoteSavedImageToCover = (index: number) => {
+    if (index <= 0 || index >= images.length) return;
+    setImages((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(index, 1);
+      next.unshift(item);
+      return next;
+    });
+  };
+
+  const promotePendingFileToCover = async (index: number) => {
+    const file = pendingFiles[index];
+    if (!file) return;
+    setSaving(true);
+    setError('');
+    try {
+      const uploadedUrl = await uploadProductImage(file);
+      setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+      setImages((prev) =>
+        Array.from(new Set([uploadedUrl, ...prev.map((u) => safeTrim(u)).filter(Boolean)])).slice(
+          0,
+          MAX_PRODUCT_IMAGES,
+        ),
+      );
+    } catch (cause) {
+      console.error('Cover upload failed', cause);
+      setError(cause instanceof Error ? cause.message : 'Could not upload selected cover image.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const save = async () => {
     const trimmedName = safeTrim(name);
@@ -256,19 +395,33 @@ function ProductModal({
       setError('Please enter a valid stock quantity.');
       return;
     }
-    if (!editing && !imageFile) {
-      setError('Please upload a product image.');
+    if (totalSlotsUsed === 0) {
+      setError('Please upload or add at least 1 product image.');
       return;
     }
 
     setSaving(true);
     setError('');
     try {
-      const nextImage = imageFile ? await uploadProductImage(imageFile) : safeTrim(imageUrl);
-      if (!nextImage) {
-        setError('Please upload a product image.');
+      const uploadedUrls: string[] = [];
+      for (const file of pendingFiles) {
+        const uploadedUrl = await uploadProductImage(file);
+        uploadedUrls.push(uploadedUrl);
+      }
+
+      const allImages = Array.from(
+        new Set([...images, ...uploadedUrls].map((url) => safeTrim(url)).filter(Boolean)),
+      ).slice(0, MAX_PRODUCT_IMAGES);
+
+      if (allImages.length === 0) {
+        setError('Please upload or add at least 1 product image.');
         return;
       }
+
+      const effectiveCount = Math.max(1, Math.min(allImages.length, displayCount));
+      const activeGallery = allImages.slice(0, effectiveCount);
+      const coverUrl = activeGallery[0];
+
       const payload = {
         category_id: categoryId,
         name: trimmedName,
@@ -277,12 +430,16 @@ function ProductModal({
         price: numericPrice,
         weight_grams: numericWeight,
         stock_quantity: numericStock,
-        image_url: nextImage,
+        image_url: coverUrl,
+        cover_image: coverUrl,
+        images: activeGallery,
+        display_image_count: effectiveCount,
         badge: safeTrim(badge) || null,
         is_active: isActive,
-      };
-      if (editing) await updateProduct(editing.id, payload);
-      else await createProduct(payload);
+      } as Partial<ProductRecord> & Record<string, unknown>;
+
+      if (editing) await updateProduct(editing.id, payload as Partial<ProductRecord>);
+      else await createProduct(payload as Omit<ProductRecord, 'id'>);
       await onSaved();
       onClose();
     } catch (cause) {
@@ -292,6 +449,8 @@ function ProductModal({
       setSaving(false);
     }
   };
+
+  const previewCount = Math.max(1, Math.min(totalSlotsUsed || 1, displayCount));
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#502A2E]/35 p-0 backdrop-blur-sm sm:items-center sm:p-5">
@@ -387,20 +546,140 @@ function ProductModal({
             />
           </label>
           <label className="text-sm font-bold text-[#502A2E]">
-            Product image {!editing && '*'}
+            Images shown on website
+            <select
+              value={displayCount}
+              onChange={(event) => setDisplayCount(Number(event.target.value))}
+              className={`${inputClass} mt-2`}
+            >
+              {[1, 2, 3, 4, 5].map((count) => (
+                <option key={count} value={count}>
+                  {count} {count === 1 ? 'image (cover only)' : 'images (cover + gallery)'}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="rounded-2xl border border-[#FFD6DC] bg-[#FFF8F9] p-4 sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-[#502A2E]">
+                Product gallery ({totalSlotsUsed}/{MAX_PRODUCT_IMAGES}) *
+              </p>
+              <span className="text-[11px] text-[#9b737b]">
+                Showing first {totalSlotsUsed === 0 ? 0 : Math.min(previewCount, totalSlotsUsed)} on website. Cover shows on card; all selected show on click.
+              </span>
+            </div>
+
             <input
               type="file"
-              required={!editing}
+              multiple
               accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
-              className="mt-2 block w-full text-xs text-[#805961]"
+              disabled={totalSlotsUsed >= MAX_PRODUCT_IMAGES || saving}
+              onChange={(event) => {
+                handleFilesSelected(event.target.files);
+                event.currentTarget.value = '';
+              }}
+              className="mt-3 block w-full text-xs text-[#805961]"
             />
-            <span className="mt-1 block text-[11px] font-normal text-[#9b737b]">
-              {editing
-                ? 'Leave empty to keep the current image. Max 5 MB.'
-                : 'Required before saving. Images are limited to 5 MB.'}
-            </span>
-          </label>
+
+            <div className="mt-3 flex gap-2">
+              <input
+                type="url"
+                value={urlInput}
+                disabled={totalSlotsUsed >= MAX_PRODUCT_IMAGES || saving}
+                onChange={(event) => setUrlInput(event.target.value)}
+                placeholder="Or paste an image URL and click Add"
+                className={inputClass}
+              />
+              <button
+                type="button"
+                disabled={totalSlotsUsed >= MAX_PRODUCT_IMAGES || saving}
+                onClick={addImageUrl}
+                className="shrink-0 rounded-xl border border-[#FF6F8E] px-4 text-xs font-bold text-[#FF5278] transition hover:bg-[#FFF0F2] disabled:opacity-50"
+              >
+                Add URL
+              </button>
+            </div>
+
+            {(images.length > 0 || pendingPreviews.length > 0) && (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {images.map((url, index) => {
+                  const includedInSite = index < displayCount;
+                  return (
+                    <div
+                      key={url}
+                      className={`relative rounded-xl border bg-white p-1.5 ${
+                        includedInSite ? 'border-[#FF6F8E]' : 'border-[#FFD6DC] opacity-60'
+                      }`}
+                    >
+                      <img src={url} alt={`Gallery ${index + 1}`} className="h-20 w-full rounded-lg object-cover" />
+                      <div className="mt-1 flex items-center justify-between gap-1 text-[10px] font-bold">
+                        <span className="text-[#805961]">{index === 0 ? 'Cover' : `#${index + 1}`}</span>
+                        <span className={includedInSite ? 'text-[#638064]' : 'text-[#9b737b]'}>
+                          {includedInSite ? 'On site' : 'Hidden'}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-1">
+                        {index > 0 ? (
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => promoteSavedImageToCover(index)}
+                            className="rounded bg-[#FFF0F2] px-1.5 py-0.5 text-[10px] font-bold text-[#FF5278]"
+                          >
+                            Cover
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => removeSavedImage(index)}
+                          className="rounded bg-[#FFF0F2] px-1.5 py-0.5 text-[10px] font-bold text-[#b6425e]"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {pendingPreviews.map(({ file, url }, index) => {
+                  const slotIndex = images.length + index;
+                  const includedInSite = slotIndex < displayCount;
+                  return (
+                    <div
+                      key={`${file.name}-${index}`}
+                      className={`flex flex-col justify-between rounded-xl border border-dashed bg-white p-1.5 text-[10px] ${
+                        includedInSite ? 'border-[#FF6F8E]' : 'border-[#FFD6DC] opacity-60'
+                      }`}
+                    >
+                      <img src={url} alt={file.name} className="h-20 w-full rounded-lg object-cover" />
+                      <span className="mt-1 line-clamp-1 font-semibold text-[#502A2E]">{file.name}</span>
+                      <div className="mt-1 flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void promotePendingFileToCover(index)}
+                          className="rounded bg-[#FFF0F2] px-1.5 py-0.5 font-bold text-[#FF5278]"
+                        >
+                          Cover
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => removePendingFile(index)}
+                          className="rounded bg-[#FFF0F2] px-1.5 py-0.5 font-bold text-[#b6425e]"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
         <label className="mt-5 flex items-center gap-3 text-sm font-bold text-[#502A2E]">
           <input
@@ -498,68 +777,78 @@ function ProductsTab({
           <span>Status</span>
           <span />
         </div>
-        {filtered.map((product) => (
-          <div
-            key={product.id}
-            className="grid gap-3 border-b border-[#f5dfe3] p-4 last:border-0 md:grid-cols-[2fr_1.1fr_.8fr_.8fr_.7fr_auto] md:items-center"
-          >
-            <div className="flex items-center gap-3">
-              <img src={product.image_url} alt="" className="h-12 w-12 rounded-xl object-cover" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[#502A2E]">{product.name}</p>
-                <p className="text-xs text-[#9b737b]">{product.weight_grams}g</p>
+        {filtered.map((product) => {
+          const gallery = getProductImagesList(product);
+          const shownCount = getProductDisplayCount(product, gallery.length);
+          return (
+            <div
+              key={product.id}
+              className="grid gap-3 border-b border-[#f5dfe3] p-4 last:border-0 md:grid-cols-[2fr_1.1fr_.8fr_.8fr_.7fr_auto] md:items-center"
+            >
+              <div className="flex items-center gap-3">
+                <img
+                  src={gallery[0] || product.image_url}
+                  alt=""
+                  className="h-12 w-12 rounded-xl object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-[#502A2E]">{product.name}</p>
+                  <p className="text-xs text-[#9b737b]">
+                    {product.weight_grams}g · {shownCount}/{gallery.length || 1} shown
+                  </p>
+                </div>
+              </div>
+              <p className="text-xs text-[#805961]">{categoryMap.get(product.category_id) ?? 'Uncategorised'}</p>
+              <label className="text-xs font-semibold text-[#805961]">
+                Price
+                <input
+                  type="number"
+                  min="0"
+                  defaultValue={product.price}
+                  onBlur={(event) => void quickSave(product, 'price', event.currentTarget.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#f0c5ce] px-2 text-sm text-[#502A2E]"
+                />
+              </label>
+              <label className="text-xs font-semibold text-[#805961]">
+                Stock
+                <input
+                  type="number"
+                  min="0"
+                  defaultValue={product.stock_quantity}
+                  onBlur={(event) => void quickSave(product, 'stock_quantity', event.currentTarget.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#f0c5ce] px-2 text-sm text-[#502A2E]"
+                />
+              </label>
+              <span
+                className={`w-fit rounded-full px-2 py-1 text-[10px] font-bold ${
+                  product.is_active && product.stock_quantity > 0
+                    ? 'bg-[#eff9ee] text-[#638064]'
+                    : 'bg-[#EFECEB] text-[#805961]'
+                }`}
+              >
+                {product.is_active ? (product.stock_quantity > 0 ? 'Live' : 'Out of stock') : 'Hidden'}
+              </span>
+              <div className="flex gap-1 md:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setEditing(product)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#805961] hover:bg-[#FFF0F2]"
+                  aria-label={`Edit ${product.name}`}
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void remove(product)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#b6425e] hover:bg-[#FFF0F2]"
+                  aria-label={`Delete ${product.name}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             </div>
-            <p className="text-xs text-[#805961]">{categoryMap.get(product.category_id) ?? 'Uncategorised'}</p>
-            <label className="text-xs font-semibold text-[#805961]">
-              Price
-              <input
-                type="number"
-                min="0"
-                defaultValue={product.price}
-                onBlur={(event) => void quickSave(product, 'price', event.currentTarget.value)}
-                className="mt-1 h-9 w-full rounded-lg border border-[#f0c5ce] px-2 text-sm text-[#502A2E]"
-              />
-            </label>
-            <label className="text-xs font-semibold text-[#805961]">
-              Stock
-              <input
-                type="number"
-                min="0"
-                defaultValue={product.stock_quantity}
-                onBlur={(event) => void quickSave(product, 'stock_quantity', event.currentTarget.value)}
-                className="mt-1 h-9 w-full rounded-lg border border-[#f0c5ce] px-2 text-sm text-[#502A2E]"
-              />
-            </label>
-            <span
-              className={`w-fit rounded-full px-2 py-1 text-[10px] font-bold ${
-                product.is_active && product.stock_quantity > 0
-                  ? 'bg-[#eff9ee] text-[#638064]'
-                  : 'bg-[#EFECEB] text-[#805961]'
-              }`}
-            >
-              {product.is_active ? (product.stock_quantity > 0 ? 'Live' : 'Out of stock') : 'Hidden'}
-            </span>
-            <div className="flex gap-1 md:justify-end">
-              <button
-                type="button"
-                onClick={() => setEditing(product)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-[#805961] hover:bg-[#FFF0F2]"
-                aria-label={`Edit ${product.name}`}
-              >
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => void remove(product)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-[#b6425e] hover:bg-[#FFF0F2]"
-                aria-label={`Delete ${product.name}`}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       {editing !== undefined && (
         <ProductModal editing={editing} categories={categories} onClose={() => setEditing(undefined)} onSaved={onReload} />

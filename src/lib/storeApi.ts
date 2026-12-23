@@ -1,10 +1,60 @@
 import { supabase } from '@/lib/supabase';
 import type { CategoryInfo, CategoryRecord, Product, ProductRecord, ShippingSlab, StoreSettings } from '@/types/product';
 
+const MAX_PRODUCT_IMAGES = 5;
+
 const categoryColumns = 'id, name, slug, blurb, image_url, display_order, is_active';
-const productColumns = 'id, category_id, name, slug, description, price, weight_grams, stock_quantity, image_url, badge, is_active';
+const productColumns =
+  'id, category_id, name, slug, description, price, weight_grams, stock_quantity, image_url, images, badge, is_active';
 const shippingColumns = 'id, zone_name, min_weight_grams, max_weight_grams, shipping_cost, is_active';
 const settingsColumns = 'id, whatsapp_number, store_name, origin_city';
+
+type ProductWriteInput = Partial<Omit<ProductRecord, 'id'>> & {
+  images?: string[] | null;
+  cover_image?: string | null;
+  display_image_count?: number | null;
+};
+
+function cleanUrl(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function normalizeImages(images?: string[] | null, fallbackUrl?: string | null): string[] {
+  const raw = Array.isArray(images) ? images : [];
+  const cleanedList = raw.map(cleanUrl).filter(Boolean);
+  const fallback = cleanUrl(fallbackUrl);
+
+  const combined =
+    cleanedList.length > 0
+      ? fallback && cleanedList.includes(fallback)
+        ? [fallback, ...cleanedList.filter((url) => url !== fallback)]
+        : cleanedList
+      : fallback
+        ? [fallback]
+        : [];
+
+  return Array.from(new Set(combined)).slice(0, MAX_PRODUCT_IMAGES);
+}
+
+function sanitizeProductPayload(input: ProductWriteInput) {
+  const normalizedImages = normalizeImages(input.images, input.cover_image ?? input.image_url);
+  const coverUrl = cleanUrl(input.cover_image) || cleanUrl(input.image_url) || normalizedImages[0] || '';
+  const orderedImages =
+    coverUrl && normalizedImages.length > 0
+      ? [coverUrl, ...normalizedImages.filter((url) => url !== coverUrl)].slice(0, MAX_PRODUCT_IMAGES)
+      : normalizedImages;
+
+  const payload: Record<string, unknown> = { ...input };
+  delete payload.cover_image;
+  delete payload.display_image_count;
+
+  if ('images' in input || 'image_url' in input || 'cover_image' in input) {
+    payload.images = orderedImages;
+    payload.image_url = orderedImages[0] ?? coverUrl;
+  }
+
+  return payload;
+}
 
 function reportFailure(context: string, error: unknown): never {
   console.error(context, error);
@@ -24,6 +74,7 @@ function toCategoryInfo(row: CategoryRecord): CategoryInfo {
 }
 
 function toProduct(row: ProductRecord, categoryMap: Map<string, string>): Product {
+  const gallery = normalizeImages(row.images, row.image_url);
   return {
     id: row.id,
     categoryId: row.category_id,
@@ -34,7 +85,8 @@ function toProduct(row: ProductRecord, categoryMap: Map<string, string>): Produc
     price: Number(row.price ?? 0),
     weight: Number(row.weight_grams ?? 0),
     stock: Number(row.stock_quantity ?? 0),
-    image: row.image_url ?? '',
+    image: gallery[0] ?? row.image_url ?? '',
+    images: gallery,
     badge: row.badge ?? null,
     isActive: Boolean(row.is_active),
   };
@@ -88,9 +140,18 @@ export async function fetchAdminData() {
   if (shippingResult.error) reportFailure('Could not load shipping slabs.', shippingResult.error);
   if (settingsResult.error) reportFailure('Could not load store settings.', settingsResult.error);
 
+  const products = ((productsResult.data ?? []) as ProductRecord[]).map((row) => {
+    const gallery = normalizeImages(row.images, row.image_url);
+    return {
+      ...row,
+      images: gallery,
+      image_url: gallery[0] ?? row.image_url ?? '',
+    };
+  });
+
   return {
     categories: (categoriesResult.data ?? []) as CategoryRecord[],
-    products: (productsResult.data ?? []) as ProductRecord[],
+    products,
     shippingSlabs: (shippingResult.data ?? []) as ShippingSlab[],
     settings: settingsResult.data as StoreSettings | null,
   };
@@ -141,16 +202,18 @@ export async function deleteCategory(id: string) {
   if (error) reportFailure('Could not delete the category.', error);
 }
 
-export async function createProduct(input: Omit<ProductRecord, 'id'>) {
-  const { data, error } = await supabase.from('products').insert(input).select(productColumns).maybeSingle();
+export async function createProduct(input: Omit<ProductRecord, 'id'> & ProductWriteInput) {
+  const payload = sanitizeProductPayload(input);
+  const { data, error } = await supabase.from('products').insert(payload).select(productColumns).maybeSingle();
   if (error || !data) reportFailure('Could not create the product.', error);
   return data as ProductRecord;
 }
 
-export async function updateProduct(id: string, input: Partial<Omit<ProductRecord, 'id'>>) {
+export async function updateProduct(id: string, input: ProductWriteInput) {
+  const payload = sanitizeProductPayload(input);
   const { data, error } = await supabase
     .from('products')
-    .update(input)
+    .update(payload)
     .eq('id', id)
     .select(productColumns)
     .maybeSingle();
