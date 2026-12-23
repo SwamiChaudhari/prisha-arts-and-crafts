@@ -77,7 +77,7 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
       return;
     }
     const lines = [
-      `🛍️ NEW ORDER — ${(settings.store_name || 'Happiness Store').toUpperCase()} 👍`,
+      ` NEW ORDER — ${(settings.store_name || 'Happiness Store').toUpperCase()} `,
       '',
       `Name: ${name.trim()}`,
       `Delivery Address: ${address.trim()}`,
@@ -92,9 +92,9 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
       `Total Weight: ${totalWeight}g`,
       zone ? `Delivery Zone: ${zone}` : '',
       `Shipping: ${shipping === null ? 'Confirmed on WhatsApp' : inr(shipping)}`,
-      `Grand Total: ${inr(grandTotal)} ✨`,
+      `Grand Total: ${inr(grandTotal)} `,
       '━━━━━━━━━━━━━━━',
-      note.trim() ? `Note: ${note.trim()} 👍` : '',
+      note.trim() ? `Note: ${note.trim()} ` : '',
     ].filter(Boolean);
     window.open(`https://wa.me/${cleanNumber}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
   };
