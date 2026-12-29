@@ -19,6 +19,7 @@ import {
   uploadProductImage,
 } from '@/lib/storeApi';
 import type { CategoryRecord, ProductRecord, ShippingSlab, StoreSettings } from '@/types/product';
+import { ECOMMERCE_COLORS, getColorHex } from '@/utils/colors';
 
 type AdminTab = 'products' | 'categories' | 'shipping' | 'settings';
 type AuthMode = 'login' | 'signup';
@@ -34,6 +35,7 @@ type ProductWithGallery = ProductRecord & {
   images?: string[] | null;
   cover_image?: string | null;
   display_image_count?: number | null;
+  colors?: string[] | null;
 };
 
 function safeTrim(value: string | null | undefined): string {
@@ -56,6 +58,22 @@ function normalizeCategories(items: CategoryRecord[]): CategoryRecord[] {
     image_url: item.image_url ?? '',
     is_active: Boolean(item.is_active),
   }));
+}
+
+function normalizeColorsList(colors: unknown): string[] {
+  if (!Array.isArray(colors)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of colors) {
+    if (typeof raw !== 'string') continue;
+    const cleaned = raw.trim().replace(/\s+/g, ' ');
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+  }
+  return result;
 }
 
 function genericError() {
@@ -252,6 +270,11 @@ function ProductModal({
   onSaved: () => Promise<void>;
 }) {
   const initialImages = useMemo(() => getProductImagesList(editing), [editing]);
+  const initialColors = useMemo(
+    () => normalizeColorsList((editing as ProductWithGallery | null)?.colors),
+    [editing],
+  );
+
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? categories[0]?.id ?? '');
@@ -259,6 +282,8 @@ function ProductModal({
   const [weight, setWeight] = useState(editing ? String(editing.weight_grams ?? '') : '');
   const [stock, setStock] = useState(editing ? String(editing.stock_quantity ?? '') : '');
   const [badge, setBadge] = useState(editing?.badge ?? '');
+  const [colors, setColors] = useState<string[]>(initialColors);
+  const [customColor, setCustomColor] = useState('');
   const [images, setImages] = useState<string[]>(initialImages);
   const [displayCount, setDisplayCount] = useState<number>(() =>
     getProductDisplayCount(editing, initialImages.length) || MAX_PRODUCT_IMAGES,
@@ -287,6 +312,25 @@ function ProductModal({
       setDisplayCount(totalSlotsUsed);
     }
   }, [totalSlotsUsed, displayCount]);
+
+  const toggleColor = (colorName: string) => {
+    const key = colorName.trim().toLowerCase();
+    setColors((prev) =>
+      prev.some((c) => c.toLowerCase() === key)
+        ? prev.filter((c) => c.toLowerCase() !== key)
+        : [...prev, colorName.trim()],
+    );
+  };
+
+  const addCustomColor = () => {
+    const cleaned = customColor.trim().replace(/\s+/g, ' ');
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (!colors.some((c) => c.toLowerCase() === key)) {
+      setColors((prev) => [...prev, cleaned]);
+    }
+    setCustomColor('');
+  };
 
   const handleFilesSelected = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -421,6 +465,7 @@ function ProductModal({
       const effectiveCount = Math.max(1, Math.min(allImages.length, displayCount));
       const activeGallery = allImages.slice(0, effectiveCount);
       const coverUrl = activeGallery[0];
+      const normalizedColors = normalizeColorsList(colors);
 
       const payload = {
         category_id: categoryId,
@@ -433,6 +478,7 @@ function ProductModal({
         image_url: coverUrl,
         cover_image: coverUrl,
         images: activeGallery,
+        colors: normalizedColors,
         display_image_count: effectiveCount,
         badge: safeTrim(badge) || null,
         is_active: isActive,
@@ -584,7 +630,7 @@ function ProductModal({
 
             <div className="mt-3 flex gap-2">
               <input
-                type="url"
+                type="text"
                 value={urlInput}
                 disabled={totalSlotsUsed >= MAX_PRODUCT_IMAGES || saving}
                 onChange={(event) => setUrlInput(event.target.value)}
@@ -679,6 +725,100 @@ function ProductModal({
                 })}
               </div>
             )}
+          </div>
+
+          <div className="rounded-2xl border border-[#FFD6DC] bg-[#FFF8F9] p-4 sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-bold text-[#502A2E]">
+                  Available colors ({colors.length}) <span className="font-normal text-[#9b737b]">(optional)</span>
+                </p>
+                <p className="text-[11px] text-[#9b737b]">
+                  Customers pick a color before adding to cart. Leave empty if the item has no variants.
+                </p>
+              </div>
+              {colors.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setColors([])}
+                  className="text-xs font-bold text-[#b6425e] hover:underline"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+
+            {colors.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {colors.map((colorName) => (
+                  <span
+                    key={colorName}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#502A2E] px-2.5 py-1 text-xs font-bold text-white"
+                  >
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full border border-white/40"
+                      style={{ background: getColorHex(colorName) }}
+                    />
+                    {colorName}
+                    <button
+                      type="button"
+                      onClick={() => toggleColor(colorName)}
+                      aria-label={`Remove ${colorName}`}
+                      className="ml-0.5 text-white/75 hover:text-white"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {ECOMMERCE_COLORS.map((preset) => {
+                const active = colors.some((c) => c.toLowerCase() === preset.name.toLowerCase());
+                return (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() => toggleColor(preset.name)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                      active
+                        ? 'border-[#FF6F8E] bg-[#FFF0F2] text-[#502A2E] ring-2 ring-[#FF6F8E]/25'
+                        : 'border-[#FFD6DC] bg-white text-[#805961] hover:border-[#FF6F8E]/60'
+                    }`}
+                  >
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full border border-black/15"
+                      style={{ background: preset.hex }}
+                    />
+                    {preset.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={customColor}
+                onChange={(event) => setCustomColor(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addCustomColor();
+                  }
+                }}
+                placeholder="Custom color (e.g. Matte Black, Pastel Peach)"
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={addCustomColor}
+                className="shrink-0 rounded-xl border border-[#FF6F8E] px-4 text-xs font-bold text-[#FF5278] transition hover:bg-[#FFF0F2]"
+              >
+                Add color
+              </button>
+            </div>
           </div>
         </div>
         <label className="mt-5 flex items-center gap-3 text-sm font-bold text-[#502A2E]">
@@ -780,6 +920,7 @@ function ProductsTab({
         {filtered.map((product) => {
           const gallery = getProductImagesList(product);
           const shownCount = getProductDisplayCount(product, gallery.length);
+          const productColors = normalizeColorsList((product as ProductWithGallery).colors);
           return (
             <div
               key={product.id}
@@ -795,6 +936,7 @@ function ProductsTab({
                   <p className="truncate text-sm font-bold text-[#502A2E]">{product.name}</p>
                   <p className="text-xs text-[#9b737b]">
                     {product.weight_grams}g · {shownCount}/{gallery.length || 1} shown
+                    {productColors.length > 0 ? ` · ${productColors.length} colors` : ''}
                   </p>
                 </div>
               </div>

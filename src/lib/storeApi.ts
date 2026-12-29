@@ -254,3 +254,45 @@ export async function deleteProduct(id: string) {
 export async function createShippingSlab(input: Omit<ShippingSlab, 'id'>) {
   const { data, error } = await supabase.from('shipping_slabs').insert(input).select(shippingColumns).maybeSingle();
   if (error || !data) reportFailure('Could not create the shipping slab.', error);
+  return data as ShippingSlab;
+}
+
+export async function updateShippingSlab(id: string, input: Omit<ShippingSlab, 'id'>) {
+  const { data, error } = await supabase
+    .from('shipping_slabs')
+    .update(input)
+    .eq('id', id)
+    .select(shippingColumns)
+    .maybeSingle();
+  if (error || !data) reportFailure('Could not update the shipping slab.', error);
+  return data as ShippingSlab;
+}
+
+export async function deleteShippingSlab(id: string) {
+  const { error } = await supabase.from('shipping_slabs').delete().eq('id', id);
+  if (error) reportFailure('Could not delete the shipping slab.', error);
+}
+
+export async function updateStoreSettings(input: Omit<StoreSettings, 'id'>) {
+  const { data, error } = await supabase
+    .from('store_settings')
+    .update(input)
+    .eq('id', 1)
+    .select(settingsColumns)
+    .maybeSingle();
+  if (error || !data) reportFailure('Could not update store settings.', error);
+  return data as StoreSettings;
+}
+
+export async function uploadProductImage(file: File) {
+  if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+    throw new Error('Choose an image smaller than 5 MB.');
+  }
+
+  const safeName = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
+  const path = `products/${crypto.randomUUID()}-${safeName}`;
+  const { error } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false });
+
+  if (error) reportFailure('Could not upload the product image.', error);
+  return supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+}
