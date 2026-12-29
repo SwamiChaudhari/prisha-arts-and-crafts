@@ -30,6 +30,11 @@ function cleanImageUrl(url: unknown): string {
   return trimmed;
 }
 
+function cleanColor(color?: string | null): string {
+  if (typeof color !== 'string') return '';
+  return color.trim().replace(/\s+/g, ' ');
+}
+
 export function normalizeProductImages(
   urls?: string[] | null,
   maxCount = MAX_PRODUCT_IMAGES,
@@ -131,9 +136,12 @@ export function setProductCoverImage(
 export function whatsappOrderUrl(
   product: Pick<Product, 'name' | 'price'>,
   whatsappNumber = DEFAULT_WHATSAPP_NUMBER,
+  selectedColor?: string,
 ) {
   const phone = sanitizeWhatsAppNumber(whatsappNumber);
-  const message = `Hi Happiness Store! I'd like to order: ${product.name} — ₹${product.price}. Please share the details.`;
+  const colorLabel = cleanColor(selectedColor);
+  const colorPart = colorLabel ? ` (Color: ${colorLabel})` : '';
+  const message = `Hi Happiness Store! I'd like to order: ${product.name}${colorPart} — ₹${product.price}. Please share the details.`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 
@@ -146,12 +154,19 @@ export function whatsappCartOrderUrl(params: {
   totalWeightGrams: number;
   subtotal: number;
   shippingCost: number;
-  items: Array<{ name: string; quantity: number; price: number }>;
+  items: Array<{
+    name: string;
+    quantity: number;
+    price: number;
+    selectedColor?: string;
+  }>;
 }) {
   const phone = sanitizeWhatsAppNumber(params.whatsappNumber);
-  const lines = params.items.map(
-    (item) => `- ${item.name} × ${item.quantity} (₹${item.price * item.quantity})`,
-  );
+  const lines = params.items.map((item) => {
+    const colorLabel = cleanColor(item.selectedColor);
+    const colorPart = colorLabel ? ` | Color: ${colorLabel}` : '';
+    return `- ${item.name}${colorPart} × ${item.quantity} (₹${item.price * item.quantity})`;
+  });
   const grandTotal = params.subtotal + params.shippingCost;
 
   const message = [

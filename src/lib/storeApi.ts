@@ -5,7 +5,7 @@ const MAX_PRODUCT_IMAGES = 5;
 
 const categoryColumns = 'id, name, slug, blurb, image_url, display_order, is_active';
 const productColumns =
-  'id, category_id, name, slug, description, price, weight_grams, stock_quantity, image_url, images, badge, is_active';
+  'id, category_id, name, slug, description, price, weight_grams, stock_quantity, image_url, images, colors, badge, is_active';
 const shippingColumns = 'id, zone_name, min_weight_grams, max_weight_grams, shipping_cost, is_active';
 const settingsColumns = 'id, whatsapp_number, store_name, origin_city';
 
@@ -13,10 +13,29 @@ type ProductWriteInput = Partial<Omit<ProductRecord, 'id'>> & {
   images?: string[] | null;
   cover_image?: string | null;
   display_image_count?: number | null;
+  colors?: string[] | null;
 };
 
 function cleanUrl(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function normalizeColors(colors?: string[] | null): string[] {
+  if (!Array.isArray(colors)) return [];
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const raw of colors) {
+    if (typeof raw !== 'string') continue;
+    const cleaned = raw.trim().replace(/\s+/g, ' ');
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(cleaned);
+  }
+
+  return normalized;
 }
 
 function normalizeImages(images?: string[] | null, fallbackUrl?: string | null): string[] {
@@ -53,6 +72,10 @@ function sanitizeProductPayload(input: ProductWriteInput) {
     payload.image_url = orderedImages[0] ?? coverUrl;
   }
 
+  if ('colors' in input) {
+    payload.colors = normalizeColors(input.colors);
+  }
+
   return payload;
 }
 
@@ -87,6 +110,7 @@ function toProduct(row: ProductRecord, categoryMap: Map<string, string>): Produc
     stock: Number(row.stock_quantity ?? 0),
     image: gallery[0] ?? row.image_url ?? '',
     images: gallery,
+    colors: normalizeColors(row.colors),
     badge: row.badge ?? null,
     isActive: Boolean(row.is_active),
   };
@@ -146,6 +170,7 @@ export async function fetchAdminData() {
       ...row,
       images: gallery,
       image_url: gallery[0] ?? row.image_url ?? '',
+      colors: normalizeColors(row.colors),
     };
   });
 
@@ -229,45 +254,3 @@ export async function deleteProduct(id: string) {
 export async function createShippingSlab(input: Omit<ShippingSlab, 'id'>) {
   const { data, error } = await supabase.from('shipping_slabs').insert(input).select(shippingColumns).maybeSingle();
   if (error || !data) reportFailure('Could not create the shipping slab.', error);
-  return data as ShippingSlab;
-}
-
-export async function updateShippingSlab(id: string, input: Omit<ShippingSlab, 'id'>) {
-  const { data, error } = await supabase
-    .from('shipping_slabs')
-    .update(input)
-    .eq('id', id)
-    .select(shippingColumns)
-    .maybeSingle();
-  if (error || !data) reportFailure('Could not update the shipping slab.', error);
-  return data as ShippingSlab;
-}
-
-export async function deleteShippingSlab(id: string) {
-  const { error } = await supabase.from('shipping_slabs').delete().eq('id', id);
-  if (error) reportFailure('Could not delete the shipping slab.', error);
-}
-
-export async function updateStoreSettings(input: Omit<StoreSettings, 'id'>) {
-  const { data, error } = await supabase
-    .from('store_settings')
-    .update(input)
-    .eq('id', 1)
-    .select(settingsColumns)
-    .maybeSingle();
-  if (error || !data) reportFailure('Could not update store settings.', error);
-  return data as StoreSettings;
-}
-
-export async function uploadProductImage(file: File) {
-  if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
-    throw new Error('Choose an image smaller than 5 MB.');
-  }
-
-  const safeName = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
-  const path = `products/${crypto.randomUUID()}-${safeName}`;
-  const { error } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false });
-
-  if (error) reportFailure('Could not upload the product image.', error);
-  return supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
-}

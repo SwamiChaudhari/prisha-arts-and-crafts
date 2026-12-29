@@ -9,9 +9,15 @@ export interface CartItem {
   image: string;
   stock: number;
   quantity: number;
+  selectedColor?: string;
 }
 
 const STORAGE_KEY = 'happiness-store-cart-v1';
+
+const normalizeColor = (color?: string) => (color ?? '').trim();
+
+const cartItemKey = (productId: string, selectedColor?: string) =>
+  `${productId}__${normalizeColor(selectedColor).toLowerCase() || 'default'}`;
 
 function sanitizeItems(value: unknown): CartItem[] {
   if (!Array.isArray(value)) return [];
@@ -22,6 +28,10 @@ function sanitizeItems(value: unknown): CartItem[] {
     const productId = typeof record.productId === 'string' ? record.productId : '';
     const quantity = Number(record.quantity);
     if (!productId || !Number.isFinite(quantity) || quantity < 1) continue;
+    const selectedColor =
+      typeof record.selectedColor === 'string' && record.selectedColor.trim()
+        ? record.selectedColor.trim()
+        : undefined;
     items.push({
       productId,
       name: typeof record.name === 'string' ? record.name : 'Little joy',
@@ -30,6 +40,7 @@ function sanitizeItems(value: unknown): CartItem[] {
       image: typeof record.image === 'string' ? record.image : '',
       stock: Number.isFinite(Number(record.stock)) && Number(record.stock) > 0 ? Number(record.stock) : 99,
       quantity: Math.floor(quantity),
+      selectedColor,
     });
   }
   return items;
@@ -53,35 +64,67 @@ export function useCart() {
     }
   }, [items]);
 
-  const addItem = useCallback((product: Product, quantity = 1) => {
-    const stock = product.stock ?? 0;
-    if (stock <= 0) return;
-    setItems((current) => {
-      const existing = current.find((item) => item.productId === product.id);
-      if (existing) {
-        return current.map((item) =>
-          item.productId === product.id
-            ? { ...item, price: product.price, weight: product.weight ?? item.weight, stock, quantity: Math.min(item.quantity + quantity, stock) }
-            : item
+  const addItem = useCallback(
+    (product: Product, quantity = 1, selectedColor?: string) => {
+      const stock = product.stock ?? 0;
+      if (stock <= 0) return;
+      const normalizedColor = normalizeColor(selectedColor) || undefined;
+      const targetKey = cartItemKey(product.id, normalizedColor);
+
+      setItems((current) => {
+        const existing = current.find(
+          (item) => cartItemKey(item.productId, item.selectedColor) === targetKey
         );
-      }
-      return [
-        ...current,
-        { productId: product.id, name: product.name, price: product.price, weight: product.weight ?? 0, image: product.image, stock, quantity: Math.min(quantity, stock) },
-      ];
-    });
-  }, []);
+        if (existing) {
+          return current.map((item) =>
+            cartItemKey(item.productId, item.selectedColor) === targetKey
+              ? {
+                  ...item,
+                  price: product.price,
+                  weight: product.weight ?? item.weight,
+                  stock,
+                  quantity: Math.min(item.quantity + quantity, stock),
+                }
+              : item
+          );
+        }
+        return [
+          ...current,
+          {
+            productId: product.id,
+            name: product.name,
+            price: product.price,
+            weight: product.weight ?? 0,
+            image: product.image,
+            stock,
+            quantity: Math.min(quantity, stock),
+            selectedColor: normalizedColor,
+          },
+        ];
+      });
+    },
+    []
+  );
 
-  const setQuantity = useCallback((productId: string, quantity: number) => {
+  const setQuantity = useCallback(
+    (productId: string, quantity: number, selectedColor?: string) => {
+      const targetKey = cartItemKey(productId, selectedColor);
+      setItems((current) =>
+        current.map((item) =>
+          cartItemKey(item.productId, item.selectedColor) === targetKey
+            ? { ...item, quantity: Math.max(1, Math.min(quantity, item.stock)) }
+            : item
+        )
+      );
+    },
+    []
+  );
+
+  const removeItem = useCallback((productId: string, selectedColor?: string) => {
+    const targetKey = cartItemKey(productId, selectedColor);
     setItems((current) =>
-      current.map((item) =>
-        item.productId === productId ? { ...item, quantity: Math.max(1, Math.min(quantity, item.stock)) } : item
-      )
+      current.filter((item) => cartItemKey(item.productId, item.selectedColor) !== targetKey)
     );
-  }, []);
-
-  const removeItem = useCallback((productId: string) => {
-    setItems((current) => current.filter((item) => item.productId !== productId));
   }, []);
 
   const clearCart = useCallback(() => setItems([]), []);
@@ -94,6 +137,14 @@ export function useCart() {
         if (!product || product.isActive === false) continue;
         const stock = product.stock ?? 0;
         if (stock <= 0) continue;
+        const availableColors = Array.isArray(product.colors) ? product.colors : [];
+        const validColor =
+          item.selectedColor &&
+          (availableColors.length === 0 ||
+            availableColors.some((c) => c.toLowerCase() === item.selectedColor!.toLowerCase()))
+            ? item.selectedColor
+            : undefined;
+
         next.push({
           ...item,
           name: product.name,
@@ -102,6 +153,7 @@ export function useCart() {
           image: product.image || item.image,
           stock,
           quantity: Math.min(item.quantity, stock),
+          selectedColor: validColor,
         });
       }
       return next;

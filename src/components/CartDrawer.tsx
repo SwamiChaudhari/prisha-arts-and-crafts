@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
 import type { ShippingSlab, StoreSettings } from '@/types/product';
 import type { CartItem } from '@/hooks/useCart';
+import { getColorHex } from '@/utils/colors';
 
 const DEFAULT_WHATSAPP_NUMBER = '918483881691';
 
@@ -11,8 +12,8 @@ interface CartDrawerProps {
   slabs: ShippingSlab[];
   settings: StoreSettings;
   onClose: () => void;
-  onQuantity: (productId: string, quantity: number) => void;
-  onRemove: (productId: string) => void;
+  onQuantity: (productId: string, quantity: number, selectedColor?: string) => void;
+  onRemove: (productId: string, selectedColor?: string) => void;
 }
 
 const inr = (value: number) => `₹${value.toLocaleString('en-IN')}`;
@@ -24,6 +25,11 @@ function getCartItemThumbnail(item: CartItem): string {
     if (first) return first.trim();
   }
   return candidate.image_url?.trim() || item.image || '';
+}
+
+function getCartRowKey(item: CartItem): string {
+  const normalizedColor = (item.selectedColor ?? '').trim().toLowerCase() || 'default';
+  return `${item.productId}__${normalizedColor}`;
 }
 
 export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, onRemove }: CartDrawerProps) {
@@ -83,10 +89,11 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
       `Delivery Address: ${address.trim()}`,
       '',
       'Items:',
-      ...items.map(
-        (item, index) =>
-          `${index + 1}. ${item.name} — ${item.quantity} × ${inr(item.price)} = ${inr(item.price * item.quantity)}`
-      ),
+      ...items.map((item, index) => {
+        const colorLabel = item.selectedColor?.trim();
+        const colorPart = colorLabel ? ` | Color: ${colorLabel}` : '';
+        return `${index + 1}. ${item.name}${colorPart} — ${item.quantity} × ${inr(item.price)} = ${inr(item.price * item.quantity)}`;
+      }),
       '━━━━━━━━━━━━━━━',
       `Subtotal: ${inr(subtotal)}`,
       `Total Weight: ${totalWeight}g`,
@@ -121,23 +128,58 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
             </div>
           ) : (
             <ul className="space-y-3">
-              {items.map((item) => (
-                <li key={item.productId} className="flex gap-3 rounded-2xl border border-[#FFD6DC] bg-white p-3">
-                  <img src={getCartItemThumbnail(item)} alt={item.name} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-[#502A2E]">{item.name}</p>
-                    <p className="mt-0.5 text-xs text-[#805961]">{inr(item.price)} · {item.weight}g each</p>
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center rounded-full border border-[#FFD6DC]">
-                        <button type="button" aria-label={`Reduce ${item.name}`} onClick={() => onQuantity(item.productId, item.quantity - 1)} disabled={item.quantity <= 1} className="flex h-9 w-9 items-center justify-center rounded-full text-[#502A2E] disabled:opacity-30"><Minus className="h-4 w-4" /></button>
-                        <span className="w-7 text-center text-sm font-bold">{item.quantity}</span>
-                        <button type="button" aria-label={`Add another ${item.name}`} onClick={() => onQuantity(item.productId, item.quantity + 1)} disabled={item.quantity >= item.stock} className="flex h-9 w-9 items-center justify-center rounded-full text-[#502A2E] disabled:opacity-30"><Plus className="h-4 w-4" /></button>
+              {items.map((item) => {
+                const rowKey = getCartRowKey(item);
+                return (
+                  <li key={rowKey} className="flex gap-3 rounded-2xl border border-[#FFD6DC] bg-white p-3">
+                    <img src={getCartItemThumbnail(item)} alt={item.name} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-[#502A2E]">{item.name}</p>
+                      {item.selectedColor && (
+                        <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-medium text-[#805961]">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/15"
+                            style={{ background: getColorHex(item.selectedColor) }}
+                          />
+                          Color: {item.selectedColor}
+                        </p>
+                      )}
+                      <p className="mt-0.5 text-xs text-[#805961]">{inr(item.price)} · {item.weight}g each</p>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="flex items-center rounded-full border border-[#FFD6DC]">
+                          <button
+                            type="button"
+                            aria-label={`Reduce ${item.name}`}
+                            onClick={() => onQuantity(item.productId, item.quantity - 1, item.selectedColor)}
+                            disabled={item.quantity <= 1}
+                            className="flex h-9 w-9 items-center justify-center rounded-full text-[#502A2E] disabled:opacity-30"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <span className="w-7 text-center text-sm font-bold">{item.quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={`Add another ${item.name}`}
+                            onClick={() => onQuantity(item.productId, item.quantity + 1, item.selectedColor)}
+                            disabled={item.quantity >= item.stock}
+                            className="flex h-9 w-9 items-center justify-center rounded-full text-[#502A2E] disabled:opacity-30"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.name}`}
+                          onClick={() => onRemove(item.productId, item.selectedColor)}
+                          className="flex h-9 w-9 items-center justify-center rounded-full text-[#b6425e] transition hover:bg-[#FFF0F2]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
-                      <button type="button" aria-label={`Remove ${item.name}`} onClick={() => onRemove(item.productId)} className="flex h-9 w-9 items-center justify-center rounded-full text-[#b6425e] transition hover:bg-[#FFF0F2]"><Trash2 className="h-4 w-4" /></button>
                     </div>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

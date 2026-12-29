@@ -12,18 +12,37 @@ import {
   X,
 } from 'lucide-react';
 import type { Product } from '@/types/product';
+import { getColorHex } from '@/utils/colors';
 
 interface ProductDetailModalProps {
   product: Product;
   whatsappNumber?: string;
   onClose: () => void;
-  onAdd: (product: Product, quantity: number) => void;
+  onAdd: (product: Product, quantity: number, selectedColor?: string) => void;
 }
 
 export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: ProductDetailModalProps) {
   const stock = product.stock ?? 0;
   const isInStock = stock > 0;
   const [quantity, setQuantity] = useState(1);
+
+  const colors = useMemo(() => {
+    if (!Array.isArray(product.colors)) return [];
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const raw of product.colors) {
+      if (typeof raw !== 'string') continue;
+      const cleaned = raw.trim().replace(/\s+/g, ' ');
+      if (!cleaned) continue;
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(cleaned);
+    }
+    return list;
+  }, [product.colors]);
+
+  const [selectedColor, setSelectedColor] = useState<string>(() => colors[0] ?? '');
 
   const gallery = useMemo(() => {
     const fromArray = Array.isArray(product.images)
@@ -39,10 +58,12 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
   useEffect(() => {
     setActiveIndex(0);
     setQuantity(1);
-  }, [product.id]);
+    setSelectedColor(colors[0] ?? '');
+  }, [product.id, colors]);
 
   const activeImage = gallery[activeIndex] ?? gallery[0] ?? product.image;
   const hasGallery = gallery.length > 1;
+  const hasColors = colors.length > 0;
 
   const showPrev = () => {
     setActiveIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
@@ -51,6 +72,15 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
   const showNext = () => {
     setActiveIndex((prev) => (prev + 1) % gallery.length);
   };
+
+  const handleAdd = () => {
+    if (hasColors && !selectedColor) return;
+    onAdd(product, quantity, hasColors ? selectedColor : undefined);
+  };
+
+  const whatsappInquiryText = hasColors && selectedColor
+    ? `Hi Happiness Store! I have a question about: ${product.name} (Color: ${selectedColor}) — ₹${product.price}.`
+    : `Hi Happiness Store! I have a question about: ${product.name} — ₹${product.price}.`;
 
   return (
     <div
@@ -143,6 +173,39 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
               {product.name}
             </h2>
             <p className="mt-4 text-sm leading-7 text-[#805961]">{product.description}</p>
+
+            {hasColors && (
+              <div className="mt-5 space-y-2">
+                <p className="text-xs font-semibold text-[#805961]">
+                  Color: <span className="font-bold text-[#502A2E]">{selectedColor || 'Select a color'}</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {colors.map((colorName) => {
+                    const isSelected = selectedColor === colorName;
+                    return (
+                      <button
+                        key={colorName}
+                        type="button"
+                        onClick={() => setSelectedColor(colorName)}
+                        aria-pressed={isSelected}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          isSelected
+                            ? 'border-[#FF6F8E] bg-[#FFF0F2] text-[#502A2E] ring-2 ring-[#FF6F8E]/25'
+                            : 'border-[#FFD6DC] bg-white text-[#805961] hover:border-[#FF6F8E]/60'
+                        }`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                          style={{ background: getColorHex(colorName) }}
+                        />
+                        {colorName}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="mt-6 grid gap-2 text-xs font-semibold text-[#805961]">
               <span className="inline-flex items-center gap-2">
                 <Package className="h-4 w-4 text-[#FF5278]" /> {product.weight ?? 0}g indicative weight
@@ -185,8 +248,9 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
                   </div>
                   <button
                     type="button"
-                    onClick={() => onAdd(product, quantity)}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#FF6F8E] px-4 text-sm font-bold text-white transition hover:bg-[#e95376] active:scale-[0.98]"
+                    onClick={handleAdd}
+                    disabled={hasColors && !selectedColor}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#FF6F8E] px-4 text-sm font-bold text-white transition hover:bg-[#e95376] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ShoppingBag className="h-4 w-4" /> Add to Cart
                   </button>
@@ -201,7 +265,7 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
             {isInStock && (
               <a
                 href={`https://wa.me/${(whatsappNumber ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(
-                  `Hi Happiness Store! I have a question about: ${product.name} — ₹${product.price}.`,
+                  whatsappInquiryText,
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"

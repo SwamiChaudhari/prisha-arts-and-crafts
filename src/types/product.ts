@@ -13,6 +13,7 @@ export interface Product {
   weight?: number;
   stock?: number;
   isActive?: boolean;
+  colors?: string[];
 }
 
 export interface CategoryInfo {
