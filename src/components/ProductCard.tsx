@@ -5,12 +5,19 @@ import type { Product } from '@/types/product';
 interface ProductCardProps {
   product: Product;
   onView: (product: Product) => void;
-  onAdd: (product: Product) => void;
+  onAdd: (product: Product, quantity?: number, selectedColor?: string) => void;
 }
 
 export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
   const stock = product.stock ?? 0;
   const isInStock = stock > 0;
+
+  const hasColors = useMemo(
+    () =>
+      Array.isArray(product.colors) &&
+      product.colors.some((color) => typeof color === 'string' && color.trim().length > 0),
+    [product.colors],
+  );
 
   const gallery = useMemo(() => {
     const fromArray = Array.isArray(product.images)
@@ -23,6 +30,15 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
 
   const coverImage = gallery[0] ?? product.image;
   const showGalleryCount = gallery.length > 1;
+
+  const handleAddClick = () => {
+    if (!isInStock) return;
+    if (hasColors) {
+      onView(product);
+      return;
+    }
+    onAdd(product, 1, undefined);
+  };
 
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-[#FFD4DB] bg-white shadow-[0_8px_22px_rgba(255,111,142,0.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_15px_30px_rgba(255,111,142,0.14)]">
@@ -59,15 +75,18 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
           </span>
         )}
       </button>
+
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <button type="button" onClick={() => onView(product)} className="text-left">
           <h2 className="min-h-[40px] line-clamp-2 font-heading text-[13px] font-bold leading-5 text-[#502A2E] transition hover:text-[#FF5278] sm:text-[15px]">
             {product.name}
           </h2>
         </button>
+
         <p className="mt-2 line-clamp-2 text-[11px] leading-4 text-[#9b737b] sm:text-xs sm:leading-5">
           {product.description}
         </p>
+
         <div className="mt-3 flex items-center justify-between gap-2">
           <span className="font-body text-base font-bold text-[#502A2E] sm:text-lg">
             ₹{product.price.toLocaleString('en-IN')}
@@ -76,10 +95,11 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
             {product.weight ? `${product.weight}g` : 'In stock'}
           </span>
         </div>
+
         {isInStock ? (
           <button
             type="button"
-            onClick={() => onAdd(product)}
+            onClick={handleAddClick}
             className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF6F8E] px-2 text-[11px] font-bold text-white transition hover:bg-[#e95376] active:scale-[0.98] sm:text-xs"
           >
             <Plus className="h-4 w-4" /> Add to Cart

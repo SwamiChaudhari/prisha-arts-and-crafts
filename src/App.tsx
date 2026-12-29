@@ -198,7 +198,12 @@ function Storefront() {
                 className="catalog-reveal mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4"
               >
                 {filteredProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} onView={setSelectedProduct} onAdd={addItem} />
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onView={setSelectedProduct}
+                    onAdd={(product, quantity, selectedColor) => addItem(product, quantity, selectedColor)}
+                  />
                 ))}
               </div>
             )}
@@ -244,8 +249,8 @@ function Storefront() {
           product={selectedProduct}
           whatsappNumber={settings.whatsapp_number}
           onClose={() => setSelectedProduct(null)}
-          onAdd={(product, quantity) => {
-            addItem(product, quantity);
+          onAdd={(product, quantity, selectedColor) => {
+            addItem(product, quantity, selectedColor);
             setSelectedProduct(null);
             setIsCartOpen(true);
           }}
@@ -257,8 +262,8 @@ function Storefront() {
         slabs={slabs}
         settings={settings}
         onClose={() => setIsCartOpen(false)}
-        onQuantity={setQuantity}
-        onRemove={removeItem}
+        onQuantity={(productId, quantity, selectedColor) => setQuantity(productId, quantity, selectedColor)}
+        onRemove={(productId, selectedColor) => removeItem(productId, selectedColor)}
       />
     </div>
   );

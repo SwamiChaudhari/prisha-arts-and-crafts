@@ -74,13 +74,15 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
   };
 
   const handleAdd = () => {
+    if (!isInStock) return;
     if (hasColors && !selectedColor) return;
     onAdd(product, quantity, hasColors ? selectedColor : undefined);
   };
 
-  const whatsappInquiryText = hasColors && selectedColor
-    ? `Hi Happiness Store! I have a question about: ${product.name} (Color: ${selectedColor}) — ₹${product.price}.`
-    : `Hi Happiness Store! I have a question about: ${product.name} — ₹${product.price}.`;
+  const whatsappInquiryText =
+    hasColors && selectedColor
+      ? `Hi Happiness Store! I have a question about: ${product.name} (Color: ${selectedColor}) — ₹${product.price}.`
+      : `Hi Happiness Store! I have a question about: ${product.name} — ₹${product.price}.`;
 
   return (
     <div
@@ -169,7 +171,10 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
             <span className="rounded-full bg-[#FFF0F2] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] text-[#FF5278]">
               {product.category}
             </span>
-            <h2 id="product-detail-title" className="mt-5 font-display text-3xl leading-tight text-[#502A2E] sm:text-4xl">
+            <h2
+              id="product-detail-title"
+              className="mt-5 font-display text-3xl leading-tight text-[#502A2E] sm:text-4xl"
+            >
               {product.name}
             </h2>
             <p className="mt-4 text-sm leading-7 text-[#805961]">{product.description}</p>
@@ -214,7 +219,9 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
                 <MapPin className="h-4 w-4 text-[#FF5278]" /> Packed with care in Pune
               </span>
               <span className="inline-flex items-center gap-2">
-                <Heart className={`h-4 w-4 ${isInStock ? 'fill-[#FF5278] text-[#FF5278]' : 'text-[#a79097]'}`} />{' '}
+                <Heart
+                  className={`h-4 w-4 ${isInStock ? 'fill-[#FF5278] text-[#FF5278]' : 'text-[#a79097]'}`}
+                />{' '}
                 {isInStock ? `${stock} pieces available` : 'Currently out of stock'}
               </span>
             </div>
