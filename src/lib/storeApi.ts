@@ -1,15 +1,25 @@
 import { supabase } from '@/lib/supabase';
-import type { CategoryInfo, CategoryRecord, Product, ProductRecord, ShippingSlab, StoreSettings } from '@/types/product';
+import type {
+  CategoryInfo,
+  CategoryRecord,
+  Product,
+  ProductRecord,
+  ShippingSlab,
+  StoreSettings,
+  SubcategoryRecord,
+} from '@/types/product';
 
 const MAX_PRODUCT_IMAGES = 5;
 
 const categoryColumns = 'id, name, slug, blurb, image_url, display_order, is_active';
+const subcategoryColumns = 'id, category_id, name, slug, display_order, is_active';
 const productColumns =
-  'id, category_id, name, slug, description, price, weight_grams, stock_quantity, image_url, images, colors, badge, is_active';
+  'id, category_id, subcategory, name, slug, description, price, weight_grams, stock_quantity, image_url, images, colors, badge, is_active';
 const shippingColumns = 'id, zone_name, min_weight_grams, max_weight_grams, shipping_cost, is_active';
 const settingsColumns = 'id, whatsapp_number, store_name, origin_city';
 
 type ProductWriteInput = Partial<Omit<ProductRecord, 'id'>> & {
+  subcategory?: string | null;
   images?: string[] | null;
   cover_image?: string | null;
   display_image_count?: number | null;
@@ -18,6 +28,12 @@ type ProductWriteInput = Partial<Omit<ProductRecord, 'id'>> & {
 
 function cleanUrl(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function normalizeSubcategory(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value.trim().replace(/\s+/g, ' ');
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 function normalizeColors(colors?: string[] | null): string[] {
@@ -67,6 +83,10 @@ function sanitizeProductPayload(input: ProductWriteInput) {
   delete payload.cover_image;
   delete payload.display_image_count;
 
+  if ('subcategory' in input) {
+    payload.subcategory = normalizeSubcategory(input.subcategory);
+  }
+
   if ('images' in input || 'image_url' in input || 'cover_image' in input) {
     payload.images = orderedImages;
     payload.image_url = orderedImages[0] ?? coverUrl;
@@ -101,6 +121,7 @@ function toProduct(row: ProductRecord, categoryMap: Map<string, string>): Produc
   return {
     id: row.id,
     categoryId: row.category_id,
+    subcategory: normalizeSubcategory(row.subcategory),
     slug: row.slug ?? '',
     name: row.name ?? '',
     category: categoryMap.get(row.category_id) ?? 'Other little joys',
@@ -116,6 +137,26 @@ function toProduct(row: ProductRecord, categoryMap: Map<string, string>): Produc
   };
 }
 
+async function fetchSubcategoriesSafe(onlyActive: boolean): Promise<SubcategoryRecord[]> {
+  let query = supabase
+    .from('subcategories')
+    .select(subcategoryColumns)
+    .order('display_order', { ascending: true });
+
+  if (onlyActive) {
+    query = query.eq('is_active', true);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    // Allow storefront/admin to keep working before the SQL migration is run.
+    console.warn('Subcategories table unavailable or blocked, falling back to empty list.', error);
+    return [];
+  }
+
+  return (data ?? []) as SubcategoryRecord[];
+}
+
 export async function fetchStorefrontData() {
   const { data: categoryRows, error: categoryError } = await supabase
     .from('categories')
@@ -128,35 +169,30 @@ export async function fetchStorefrontData() {
   const categories = (categoryRows ?? []) as CategoryRecord[];
   const categoryMap = new Map(categories.map((category) => [category.id, category.name]));
 
-  const { data: productRows, error: productError } = await supabase
-    .from('products')
-    .select(productColumns)
-    .eq('is_active', true)
-    .order('created_at', { ascending: false });
+  const [productsResult, settingsResult, subcategories] = await Promise.all([
+    supabase.from('products').select(productColumns).eq('is_active', true).order('created_at', { ascending: false }),
+    supabase.from('store_settings').select(settingsColumns).eq('id', 1).maybeSingle(),
+    fetchSubcategoriesSafe(true),
+  ]);
 
-  if (productError) reportFailure('Could not load store products.', productError);
-
-  const { data: settingsRow, error: settingsError } = await supabase
-    .from('store_settings')
-    .select(settingsColumns)
-    .eq('id', 1)
-    .maybeSingle();
-
-  if (settingsError) reportFailure('Could not load store settings.', settingsError);
+  if (productsResult.error) reportFailure('Could not load store products.', productsResult.error);
+  if (settingsResult.error) reportFailure('Could not load store settings.', settingsResult.error);
 
   return {
     categories: categories.map(toCategoryInfo),
-    products: ((productRows ?? []) as ProductRecord[]).map((product) => toProduct(product, categoryMap)),
-    settings: settingsRow as StoreSettings | null,
+    subcategories,
+    products: ((productsResult.data ?? []) as ProductRecord[]).map((product) => toProduct(product, categoryMap)),
+    settings: settingsResult.data as StoreSettings | null,
   };
 }
 
 export async function fetchAdminData() {
-  const [categoriesResult, productsResult, shippingResult, settingsResult] = await Promise.all([
+  const [categoriesResult, productsResult, shippingResult, settingsResult, subcategories] = await Promise.all([
     supabase.from('categories').select(categoryColumns).order('display_order', { ascending: true }),
     supabase.from('products').select(productColumns).order('created_at', { ascending: false }),
     supabase.from('shipping_slabs').select(shippingColumns).order('min_weight_grams', { ascending: true }),
     supabase.from('store_settings').select(settingsColumns).eq('id', 1).maybeSingle(),
+    fetchSubcategoriesSafe(false),
   ]);
 
   if (categoriesResult.error) reportFailure('Could not load admin categories.', categoriesResult.error);
@@ -168,6 +204,7 @@ export async function fetchAdminData() {
     const gallery = normalizeImages(row.images, row.image_url);
     return {
       ...row,
+      subcategory: normalizeSubcategory(row.subcategory),
       images: gallery,
       image_url: gallery[0] ?? row.image_url ?? '',
       colors: normalizeColors(row.colors),
@@ -176,6 +213,7 @@ export async function fetchAdminData() {
 
   return {
     categories: (categoriesResult.data ?? []) as CategoryRecord[],
+    subcategories,
     products,
     shippingSlabs: (shippingResult.data ?? []) as ShippingSlab[],
     settings: settingsResult.data as StoreSettings | null,
@@ -225,6 +263,32 @@ export async function updateCategory(id: string, input: Partial<Omit<CategoryRec
 export async function deleteCategory(id: string) {
   const { error } = await supabase.from('categories').delete().eq('id', id);
   if (error) reportFailure('Could not delete the category.', error);
+}
+
+export async function createSubcategory(input: Omit<SubcategoryRecord, 'id'>) {
+  const { data, error } = await supabase
+    .from('subcategories')
+    .insert(input)
+    .select(subcategoryColumns)
+    .maybeSingle();
+  if (error || !data) reportFailure('Could not create the subcategory.', error);
+  return data as SubcategoryRecord;
+}
+
+export async function updateSubcategory(id: string, input: Partial<Omit<SubcategoryRecord, 'id'>>) {
+  const { data, error } = await supabase
+    .from('subcategories')
+    .update(input)
+    .eq('id', id)
+    .select(subcategoryColumns)
+    .maybeSingle();
+  if (error || !data) reportFailure('Could not update the subcategory.', error);
+  return data as SubcategoryRecord;
+}
+
+export async function deleteSubcategory(id: string) {
+  const { error } = await supabase.from('subcategories').delete().eq('id', id);
+  if (error) reportFailure('Could not delete the subcategory.', error);
 }
 
 export async function createProduct(input: Omit<ProductRecord, 'id'> & ProductWriteInput) {

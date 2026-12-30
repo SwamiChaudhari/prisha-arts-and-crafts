@@ -6,7 +6,6 @@ import {
   MapPin,
   MessageCircle,
   Minus,
-  Package,
   Plus,
   ShoppingBag,
   X,
@@ -168,9 +167,16 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
           </div>
 
           <div className="p-6 sm:p-9">
-            <span className="rounded-full bg-[#FFF0F2] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] text-[#FF5278]">
-              {product.category}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[#FFF0F2] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] text-[#FF5278]">
+                {product.category}
+              </span>
+              {product.subcategory && (
+                <span className="rounded-full border border-[#FFD6DC] bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.12em] text-[#805961]">
+                  {product.subcategory}
+                </span>
+              )}
+            </div>
             <h2
               id="product-detail-title"
               className="mt-5 font-display text-3xl leading-tight text-[#502A2E] sm:text-4xl"
@@ -212,9 +218,6 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
             )}
 
             <div className="mt-6 grid gap-2 text-xs font-semibold text-[#805961]">
-              <span className="inline-flex items-center gap-2">
-                <Package className="h-4 w-4 text-[#FF5278]" /> {product.weight ?? 0}g indicative weight
-              </span>
               <span className="inline-flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-[#FF5278]" /> Packed with care in Pune
               </span>

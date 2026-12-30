@@ -54,9 +54,6 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
           className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#502A2E]/15 via-transparent to-transparent opacity-60" />
-        <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-24px)] truncate rounded-full bg-white/90 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#805961] backdrop-blur-sm">
-          {product.category}
-        </span>
         <span
           className={`absolute right-2.5 top-2.5 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] backdrop-blur-sm ${
             isInStock ? 'bg-[#eff9ee]/95 text-[#638064]' : 'bg-[#EFECEB]/95 text-[#805961]'
@@ -90,9 +87,6 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
         <div className="mt-3 flex items-center justify-between gap-2">
           <span className="font-body text-base font-bold text-[#502A2E] sm:text-lg">
             ₹{product.price.toLocaleString('en-IN')}
-          </span>
-          <span className="shrink-0 rounded-full bg-[#FFF0F2] px-2 py-1 text-[10px] font-semibold text-[#805961]">
-            {product.weight ? `${product.weight}g` : 'In stock'}
           </span>
         </div>
 

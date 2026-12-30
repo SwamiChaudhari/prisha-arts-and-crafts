@@ -8,17 +8,20 @@ import {
   createCategory,
   createProduct,
   createShippingSlab,
+  createSubcategory,
   deleteCategory,
   deleteProduct,
   deleteShippingSlab,
+  deleteSubcategory,
   fetchAdminData,
   updateCategory,
   updateProduct,
   updateShippingSlab,
   updateStoreSettings,
+  updateSubcategory,
   uploadProductImage,
 } from '@/lib/storeApi';
-import type { CategoryRecord, ProductRecord, ShippingSlab, StoreSettings } from '@/types/product';
+import type { CategoryRecord, ProductRecord, ShippingSlab, StoreSettings, SubcategoryRecord } from '@/types/product';
 import { ECOMMERCE_COLORS, getColorHex } from '@/utils/colors';
 
 type AdminTab = 'products' | 'categories' | 'shipping' | 'settings';
@@ -36,6 +39,7 @@ type ProductWithGallery = ProductRecord & {
   cover_image?: string | null;
   display_image_count?: number | null;
   colors?: string[] | null;
+  subcategory?: string | null;
 };
 
 function safeTrim(value: string | null | undefined): string {
@@ -56,6 +60,17 @@ function normalizeCategories(items: CategoryRecord[]): CategoryRecord[] {
     slug: item.slug ?? '',
     blurb: item.blurb ?? '',
     image_url: item.image_url ?? '',
+    is_active: Boolean(item.is_active),
+  }));
+}
+
+function normalizeSubcategories(items: SubcategoryRecord[]): SubcategoryRecord[] {
+  return items.map((item) => ({
+    ...item,
+    category_id: item.category_id,
+    name: item.name ?? '',
+    slug: item.slug ?? '',
+    display_order: Number(item.display_order ?? 0),
     is_active: Boolean(item.is_active),
   }));
 }
@@ -261,11 +276,13 @@ function AdminTabs({ activeTab, onChange }: { activeTab: AdminTab; onChange: (ta
 function ProductModal({
   editing,
   categories,
+  subcategories,
   onClose,
   onSaved,
 }: {
   editing: ProductRecord | null;
   categories: CategoryRecord[];
+  subcategories: SubcategoryRecord[];
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -278,6 +295,7 @@ function ProductModal({
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? categories[0]?.id ?? '');
+  const [subcategory, setSubcategory] = useState((editing as ProductWithGallery | null)?.subcategory ?? '');
   const [price, setPrice] = useState(editing ? String(editing.price ?? '') : '');
   const [weight, setWeight] = useState(editing ? String(editing.weight_grams ?? '') : '');
   const [stock, setStock] = useState(editing ? String(editing.stock_quantity ?? '') : '');
@@ -293,6 +311,11 @@ function ProductModal({
   const [isActive, setIsActive] = useState(editing?.is_active ?? true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const categorySubcategories = useMemo(
+    () => subcategories.filter((sub) => sub.category_id === categoryId && sub.is_active),
+    [subcategories, categoryId],
+  );
 
   const pendingPreviews = useMemo(
     () => pendingFiles.map((file) => ({ file, url: URL.createObjectURL(file) })),
@@ -469,6 +492,7 @@ function ProductModal({
 
       const payload = {
         category_id: categoryId,
+        subcategory: safeTrim(subcategory) || null,
         name: trimmedName,
         slug: slugify(trimmedName),
         description: safeTrim(description),
@@ -497,6 +521,9 @@ function ProductModal({
   };
 
   const previewCount = Math.max(1, Math.min(totalSlotsUsed || 1, displayCount));
+  const selectedSubcategoryInList = categorySubcategories.some(
+    (item) => item.name.toLowerCase() === safeTrim(subcategory).toLowerCase(),
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#502A2E]/35 p-0 backdrop-blur-sm sm:items-center sm:p-5">
@@ -539,7 +566,10 @@ function ProductModal({
             <select
               value={categoryId}
               required
-              onChange={(event) => setCategoryId(event.target.value)}
+              onChange={(event) => {
+                setCategoryId(event.target.value);
+                setSubcategory('');
+              }}
               className={`${inputClass} mt-2`}
             >
               {categories.map((category) => (
@@ -549,6 +579,31 @@ function ProductModal({
               ))}
             </select>
           </label>
+          <div className="space-y-2">
+            <label className="block text-sm font-bold text-[#502A2E]">
+              Subcategory <span className="font-normal text-[#9b737b]">(optional)</span>
+              {categorySubcategories.length > 0 && (
+                <select
+                  value={selectedSubcategoryInList ? subcategory : ''}
+                  onChange={(event) => setSubcategory(event.target.value)}
+                  className={`${inputClass} mt-2`}
+                >
+                  <option value="">Select from category subcategories</option>
+                  {categorySubcategories.map((item) => (
+                    <option key={item.id} value={item.name}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input
+                value={subcategory}
+                onChange={(event) => setSubcategory(event.target.value)}
+                placeholder="Or type custom e.g. Diwali, Rakhi"
+                className={`${inputClass} ${categorySubcategories.length > 0 ? 'mt-2' : 'mt-2'}`}
+              />
+            </label>
+          </div>
           <label className="text-sm font-bold text-[#502A2E]">
             Badge <span className="font-normal text-[#9b737b]">(optional)</span>
             <input
@@ -853,18 +908,20 @@ function ProductModal({
 function ProductsTab({
   products,
   categories,
+  subcategories,
   onReload,
 }: {
   products: ProductRecord[];
   categories: CategoryRecord[];
+  subcategories: SubcategoryRecord[];
   onReload: () => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<ProductRecord | null | undefined>(undefined);
   const categoryMap = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const filtered = products.filter((product) =>
-    [product.name, product.slug, categoryMap.get(product.category_id) ?? ''].some((value) =>
-      (value ?? '').toLowerCase().includes(query.toLowerCase()),
+    [product.name, product.slug, (product as ProductWithGallery).subcategory ?? '', categoryMap.get(product.category_id) ?? ''].some(
+      (value) => (value ?? '').toLowerCase().includes(query.toLowerCase()),
     ),
   );
   const quickSave = async (product: ProductRecord, field: 'price' | 'stock_quantity', value: string) => {
@@ -920,7 +977,8 @@ function ProductsTab({
         {filtered.map((product) => {
           const gallery = getProductImagesList(product);
           const shownCount = getProductDisplayCount(product, gallery.length);
-          const productColors = normalizeColorsList((product as ProductWithGallery).colors);
+          const extended = product as ProductWithGallery;
+          const productColors = normalizeColorsList(extended.colors);
           return (
             <div
               key={product.id}
@@ -937,6 +995,7 @@ function ProductsTab({
                   <p className="text-xs text-[#9b737b]">
                     {product.weight_grams}g · {shownCount}/{gallery.length || 1} shown
                     {productColors.length > 0 ? ` · ${productColors.length} colors` : ''}
+                    {extended.subcategory ? ` · ${extended.subcategory}` : ''}
                   </p>
                 </div>
               </div>
@@ -993,19 +1052,51 @@ function ProductsTab({
         })}
       </div>
       {editing !== undefined && (
-        <ProductModal editing={editing} categories={categories} onClose={() => setEditing(undefined)} onSaved={onReload} />
+        <ProductModal
+          editing={editing}
+          categories={categories}
+          subcategories={subcategories}
+          onClose={() => setEditing(undefined)}
+          onSaved={onReload}
+        />
       )}
     </section>
   );
 }
 
-function CategoriesTab({ categories, onReload }: { categories: CategoryRecord[]; onReload: () => Promise<void> }) {
+function CategoriesTab({
+  categories,
+  subcategories,
+  onReload,
+}: {
+  categories: CategoryRecord[];
+  subcategories: SubcategoryRecord[];
+  onReload: () => Promise<void>;
+}) {
   const [draft, setDraft] = useState({ name: '', blurb: '', image_url: '' });
   const [rows, setRows] = useState<CategoryRecord[]>(() => normalizeCategories(categories));
+  const [subRows, setSubRows] = useState<SubcategoryRecord[]>(() => normalizeSubcategories(subcategories));
+  const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<string>(() => categories[0]?.id ?? '');
+  const [subDraftName, setSubDraftName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setRows(normalizeCategories(categories)), [categories]);
+  useEffect(() => {
+    const normalized = normalizeCategories(categories);
+    setRows(normalized);
+    if (normalized.length > 0 && !normalized.some((c) => c.id === selectedSubCategoryId)) {
+      setSelectedSubCategoryId(normalized[0].id);
+    }
+  }, [categories, selectedSubCategoryId]);
+
+  useEffect(() => {
+    setSubRows(normalizeSubcategories(subcategories));
+  }, [subcategories]);
+
+  const activeCategorySubcategories = useMemo(
+    () => subRows.filter((item) => item.category_id === selectedSubCategoryId),
+    [subRows, selectedSubCategoryId],
+  );
 
   const save = async (category: CategoryRecord) => {
     const trimmedName = safeTrim(category.name);
@@ -1073,8 +1164,76 @@ function CategoriesTab({ categories, onReload }: { categories: CategoryRecord[];
     }
   };
 
+  const addSubcategory = async () => {
+    const trimmed = safeTrim(subDraftName);
+    if (!selectedSubCategoryId) {
+      setError('Please choose a category first.');
+      return;
+    }
+    if (!trimmed) {
+      setError('Please enter a subcategory name.');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      await createSubcategory({
+        category_id: selectedSubCategoryId,
+        name: trimmed,
+        slug: slugify(trimmed),
+        display_order: activeCategorySubcategories.length + 1,
+        is_active: true,
+      });
+      setSubDraftName('');
+      await onReload();
+    } catch (cause) {
+      console.error('Subcategory create failed', cause);
+      setError('Could not add subcategory. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveSubcategory = async (sub: SubcategoryRecord) => {
+    const trimmed = safeTrim(sub.name);
+    if (!trimmed) {
+      setError('Subcategory name is required.');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      await updateSubcategory(sub.id, {
+        name: trimmed,
+        slug: slugify(trimmed),
+        is_active: Boolean(sub.is_active),
+      });
+      await onReload();
+    } catch (cause) {
+      console.error('Subcategory update failed', cause);
+      setError('Could not update subcategory. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeSubcategory = async (sub: SubcategoryRecord) => {
+    if (!window.confirm(`Delete subcategory "${sub.name}"?`)) return;
+    setError('');
+    setBusy(true);
+    try {
+      await deleteSubcategory(sub.id);
+      await onReload();
+    } catch (cause) {
+      console.error('Subcategory delete failed', cause);
+      setError('Could not delete subcategory. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <section>
+    <section className="space-y-6">
       <div className="rounded-2xl border border-[#FFD6DC] bg-[#FFF0F2] p-4 sm:p-5">
         <p className="text-sm font-bold text-[#502A2E]">Add a category</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_1.4fr_auto] sm:items-end">
@@ -1121,7 +1280,7 @@ function CategoriesTab({ categories, onReload }: { categories: CategoryRecord[];
         {error && <p className="mt-3 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#b6425e]">{error}</p>}
       </div>
 
-      <div className="mt-5 space-y-3">
+      <div className="space-y-3">
         {rows.map((category) => (
           <div
             key={category.id}
@@ -1198,6 +1357,105 @@ function CategoriesTab({ categories, onReload }: { categories: CategoryRecord[];
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="rounded-2xl border border-[#FFD6DC] bg-white p-4 sm:p-6">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#FF5278]">Subcategories</p>
+            <h2 className="font-heading text-lg font-bold text-[#502A2E]">Manage subcategories per category</h2>
+          </div>
+          <label className={`${labelClass} sm:w-64`}>
+            Category
+            <select
+              value={selectedSubCategoryId}
+              onChange={(event) => setSelectedSubCategoryId(event.target.value)}
+              className={`${inputClass} mt-1.5`}
+            >
+              {rows.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <input
+            value={subDraftName}
+            onChange={(event) => {
+              setSubDraftName(event.target.value);
+              if (error) setError('');
+            }}
+            placeholder="New subcategory (e.g. Diwali, Rakhi, Hampers)"
+            className={inputClass}
+          />
+          <button
+            type="button"
+            disabled={busy || !selectedSubCategoryId}
+            onClick={() => void addSubcategory()}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#FF6F8E] px-4 text-sm font-bold text-white transition hover:bg-[#e95376] disabled:opacity-60"
+          >
+            <Plus className="h-4 w-4" /> Add subcategory
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-2.5">
+          {activeCategorySubcategories.length === 0 ? (
+            <p className="rounded-xl bg-[#FFF8F9] px-4 py-3 text-xs font-semibold text-[#805961]">
+              No subcategories created for this category yet.
+            </p>
+          ) : (
+            activeCategorySubcategories.map((sub) => (
+              <div
+                key={sub.id}
+                className="grid gap-3 rounded-xl border border-[#FFD6DC] bg-[#FFF8F9] p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center"
+              >
+                <input
+                  value={sub.name}
+                  onChange={(event) =>
+                    setSubRows((current) =>
+                      current.map((row) => (row.id === sub.id ? { ...row, name: event.target.value } : row)),
+                    )
+                  }
+                  className={inputClass}
+                />
+                <label className="flex min-h-11 items-center gap-2 px-1 text-xs font-bold text-[#805961]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(sub.is_active)}
+                    onChange={(event) =>
+                      setSubRows((current) =>
+                        current.map((row) => (row.id === sub.id ? { ...row, is_active: event.target.checked } : row)),
+                      )
+                    }
+                    className="h-4 w-4 accent-[#FF6F8E]"
+                  />{' '}
+                  Active
+                </label>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void saveSubcategory(sub)}
+                  className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#FF5278] transition hover:bg-[#ffe1e6]"
+                  aria-label={`Save subcategory ${sub.name}`}
+                >
+                  <Save className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void removeSubcategory(sub)}
+                  className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#b6425e] transition hover:bg-[#ffe1e6]"
+                  aria-label={`Delete subcategory ${sub.name}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </section>
   );
@@ -1553,6 +1811,7 @@ export default function AdminPage() {
   const [authNotice, setAuthNotice] = useState('');
   const [activeTab, setActiveTab] = useState<AdminTab>('products');
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
+  const [subcategories, setSubcategories] = useState<SubcategoryRecord[]>([]);
   const [products, setProducts] = useState<ProductRecord[]>([]);
   const [slabs, setSlabs] = useState<ShippingSlab[]>([]);
   const [settings, setSettings] = useState<StoreSettings>(emptySettings);
@@ -1565,6 +1824,7 @@ export default function AdminPage() {
     try {
       const data = await fetchAdminData();
       setCategories(normalizeCategories(data.categories));
+      setSubcategories(normalizeSubcategories(data.subcategories ?? []));
       setProducts(data.products);
       setSlabs(data.shippingSlabs);
       if (data.settings) setSettings(data.settings);
@@ -1701,9 +1961,14 @@ export default function AdminPage() {
             Loading workspace...
           </div>
         ) : activeTab === 'products' ? (
-          <ProductsTab products={products} categories={categories} onReload={loadData} />
+          <ProductsTab
+            products={products}
+            categories={categories}
+            subcategories={subcategories}
+            onReload={loadData}
+          />
         ) : activeTab === 'categories' ? (
-          <CategoriesTab categories={categories} onReload={loadData} />
+          <CategoriesTab categories={categories} subcategories={subcategories} onReload={loadData} />
         ) : activeTab === 'shipping' ? (
           <ShippingTab slabs={slabs} onReload={loadData} />
         ) : (

@@ -4,9 +4,11 @@ export interface Product {
   id: string;
   name: string;
   category: Category;
+  subcategory?: string | null;
   description: string;
   price: number;
   image: string;
+  images?: string[];
   badge?: string | null;
   categoryId?: string;
   slug?: string;
@@ -39,6 +41,7 @@ export interface CategoryRecord {
 export interface ProductRecord {
   id: string;
   category_id: string;
+  subcategory?: string | null;
   name: string;
   slug: string;
   description: string;
@@ -64,4 +67,13 @@ export interface StoreSettings {
   whatsapp_number: string;
   store_name: string;
   origin_city: string;
+}
+
+export interface SubcategoryRecord {
+  id: string;
+  category_id: string;
+  name: string;
+  slug: string;
+  display_order: number;
+  is_active: boolean;
 }
