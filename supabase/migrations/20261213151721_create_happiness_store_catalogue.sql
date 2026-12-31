@@ -1,5 +1,5 @@
 /*
-# Create Happiness Store catalogue and protected admin workspace
+# Create Prisha Crafts & Arts catalogue and protected admin workspace
 
 1. New Tables
 - `public.categories` stores the seven storefront categories, display ordering, active visibility, descriptions, and image URLs.
@@ -20,7 +20,7 @@
 - Anonymous users can view product images but cannot insert, update, or delete them.
 
 4. Seed data
-- Seeds the seven existing Happiness Store categories, twenty catalogue products, and the initial store settings row.
+- Seeds the seven existing Prisha Crafts & Arts categories, twenty catalogue products, and the initial store settings row.
 - Seed writes are keyed by stable slugs so this migration can be safely replayed.
 
 5. Important security notes
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS public.shipping_slabs (
 CREATE TABLE IF NOT EXISTS public.store_settings (
   id integer PRIMARY KEY CHECK (id = 1),
   whatsapp_number text NOT NULL DEFAULT '',
-  store_name text NOT NULL DEFAULT 'Happiness Store',
+  store_name text NOT NULL DEFAULT 'Prisha Crafts & Arts',
   origin_city text NOT NULL DEFAULT 'Pune',
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -296,7 +296,7 @@ ON CONFLICT (slug) DO UPDATE SET
   updated_at = now();
 
 INSERT INTO public.store_settings (id, whatsapp_number, store_name, origin_city)
-VALUES (1, '919999999999', 'Happiness Store', 'Pune')
+VALUES (1, '919999999999', 'Prisha Crafts & Arts', 'Pune')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

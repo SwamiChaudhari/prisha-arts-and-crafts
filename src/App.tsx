@@ -25,7 +25,7 @@ import AdminPage from '@/components/AdminPage';
 const fallbackSettings: StoreSettings = {
   id: 1,
   whatsapp_number: '919999999999',
-  store_name: 'Happiness Store',
+  store_name: 'Prisha Crafts & Arts',
   origin_city: 'Pune',
 };
 

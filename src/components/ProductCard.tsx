@@ -41,11 +41,11 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
   };
 
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-[#FFD4DB] bg-white shadow-[0_8px_22px_rgba(255,111,142,0.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_15px_30px_rgba(255,111,142,0.14)]">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-[#E8C98A] bg-white shadow-[0_8px_22px_rgba(139,30,30,0.08)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_15px_30px_rgba(139,30,30,0.16)]">
       <button
         type="button"
         onClick={() => onView(product)}
-        className="relative aspect-square w-full overflow-hidden bg-[#FFEFF2] text-left"
+        className="relative aspect-square w-full overflow-hidden bg-[#FFF8EC] text-left"
       >
         <img
           src={coverImage}
@@ -53,39 +53,39 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
           loading="lazy"
           className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#502A2E]/15 via-transparent to-transparent opacity-60" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#2E1B16]/20 via-transparent to-transparent opacity-60" />
         <span
           className={`absolute right-2.5 top-2.5 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] backdrop-blur-sm ${
-            isInStock ? 'bg-[#eff9ee]/95 text-[#638064]' : 'bg-[#EFECEB]/95 text-[#805961]'
+            isInStock ? 'bg-[#E9F5E9]/95 text-[#1B4D2E]' : 'bg-[#F3EFEA]/95 text-[#6B534A]'
           }`}
         >
           {isInStock ? 'In stock' : 'Out of stock'}
         </span>
         {showGalleryCount && (
-          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#502A2E]/80 px-2 py-1 text-[9px] font-bold text-white backdrop-blur-sm">
+          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#2E1B16]/80 px-2 py-1 text-[9px] font-bold text-white backdrop-blur-sm">
             <Images className="h-3 w-3" /> {gallery.length}
           </span>
         )}
         {product.badge && (
-          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#fff8dc]/95 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#a67425] backdrop-blur-sm">
-            <Star className="h-3 w-3 fill-[#F4BC64] text-[#F4BC64]" /> {product.badge}
+          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#FFF3C4]/95 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#8B5E00] backdrop-blur-sm">
+            <Star className="h-3 w-3 fill-[#D49B27] text-[#D49B27]" /> {product.badge}
           </span>
         )}
       </button>
 
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <button type="button" onClick={() => onView(product)} className="text-left">
-          <h2 className="min-h-[40px] line-clamp-2 font-heading text-[13px] font-bold leading-5 text-[#502A2E] transition hover:text-[#FF5278] sm:text-[15px]">
+          <h2 className="min-h-[40px] line-clamp-2 font-heading text-[13px] font-bold leading-5 text-[#2E1B16] transition hover:text-[#8B1E1E] sm:text-[15px]">
             {product.name}
           </h2>
         </button>
 
-        <p className="mt-2 line-clamp-2 text-[11px] leading-4 text-[#9b737b] sm:text-xs sm:leading-5">
+        <p className="mt-2 line-clamp-2 text-[11px] leading-4 text-[#6B534A] sm:text-xs sm:leading-5">
           {product.description}
         </p>
 
         <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="font-body text-base font-bold text-[#502A2E] sm:text-lg">
+          <span className="font-body text-base font-bold text-[#2E1B16] sm:text-lg">
             ₹{product.price.toLocaleString('en-IN')}
           </span>
         </div>
@@ -94,7 +94,7 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
           <button
             type="button"
             onClick={handleAddClick}
-            className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF6F8E] px-2 text-[11px] font-bold text-white transition hover:bg-[#e95376] active:scale-[0.98] sm:text-xs"
+            className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#8B1E1E] px-2 text-[11px] font-bold text-white transition hover:bg-[#6E1414] active:scale-[0.98] sm:text-xs"
           >
             <Plus className="h-4 w-4" /> Add to Cart
           </button>
@@ -102,7 +102,7 @@ export function ProductCard({ product, onView, onAdd }: ProductCardProps) {
           <button
             type="button"
             disabled
-            className="mt-4 flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-xl bg-[#EFECEB] px-2 text-[11px] font-bold text-[#805961] sm:text-xs"
+            className="mt-4 flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-xl bg-[#F3EFEA] px-2 text-[11px] font-bold text-[#6B534A] sm:text-xs"
           >
             Out of Stock
           </button>

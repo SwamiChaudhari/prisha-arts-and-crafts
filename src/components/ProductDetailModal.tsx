@@ -80,8 +80,8 @@ export function ProductDetailModal({ product, whatsappNumber, onClose, onAdd }: 
 
   const whatsappInquiryText =
     hasColors && selectedColor
-      ? `Hi Happiness Store! I have a question about: ${product.name} (Color: ${selectedColor}) — ₹${product.price}.`
-      : `Hi Happiness Store! I have a question about: ${product.name} — ₹${product.price}.`;
+      ? `Hi Prisha Crafts & Arts! I have a question about: ${product.name} (Color: ${selectedColor}) — ₹${product.price}.`
+      : `Hi Prisha Crafts & Arts! I have a question about: ${product.name} — ₹${product.price}.`;
 
   return (
     <div

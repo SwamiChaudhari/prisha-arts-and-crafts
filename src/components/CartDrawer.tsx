@@ -83,7 +83,7 @@ export function CartDrawer({ open, items, slabs, settings, onClose, onQuantity, 
       return;
     }
     const lines = [
-      ` NEW ORDER — ${(settings.store_name || 'Happiness Store').toUpperCase()} `,
+      ` NEW ORDER — ${(settings.store_name || 'Prisha Crafts & Arts').toUpperCase()} `,
       '',
       `Name: ${name.trim()}`,
       `Delivery Address: ${address.trim()}`,

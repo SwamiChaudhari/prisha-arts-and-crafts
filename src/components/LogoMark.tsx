@@ -17,12 +17,12 @@ export function LogoMark({ size = 'md' }: LogoMarkProps) {
   return (
     <div
       className={`${sizeClasses[size]} relative shrink-0 overflow-hidden rounded-full border border-[#f0c0bf] bg-[#fffaf8] shadow-[0_4px_14px_rgba(214,99,108,0.12)]`}
-      aria-label="Happiness Store logo"
+      aria-label="Prisha Crafts & Arts logo"
     >
       {!imageFailed ? (
         <img
           src="/logo.png"
-          alt="Happiness Store"
+          alt="Prisha Crafts & Arts"
           className="h-full w-full object-contain"
           onError={() => setImageFailed(true)}
         />

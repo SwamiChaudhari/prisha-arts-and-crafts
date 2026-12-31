@@ -32,7 +32,7 @@ const MAX_PRODUCT_IMAGES = 5;
 const inputClass =
   'h-11 w-full rounded-xl border border-[#f0c5ce] bg-white px-3 text-sm text-[#502A2E] outline-none transition focus:border-[#FF6F8E] focus:ring-4 focus:ring-[#FF6F8E]/10';
 const labelClass = 'block text-xs font-bold text-[#502A2E]';
-const emptySettings: StoreSettings = { id: 1, whatsapp_number: '', store_name: 'Happiness Store', origin_city: 'Pune' };
+const emptySettings: StoreSettings = { id: 1, whatsapp_number: '', store_name: 'Prisha Crafts & Arts', origin_city: 'Pune' };
 
 type ProductWithGallery = ProductRecord & {
   images?: string[] | null;
@@ -151,7 +151,7 @@ function AuthScreen({
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FFE4E6] text-[#FF5278]">
             <ShoppingBag className="h-7 w-7" />
           </div>
-          <p className="mt-5 font-display text-3xl text-[#502A2E]">Happiness Store</p>
+          <p className="mt-5 font-display text-3xl text-[#502A2E]">Prisha Crafts & Arts</p>
           <h1 className="mt-2 font-heading text-xl font-bold text-[#502A2E]">
             {mode === 'login' ? 'Welcome back' : 'Create admin access'}
           </h1>
@@ -227,7 +227,7 @@ function AdminHeader({ email, onLogout }: { email?: string; onLogout: () => void
             <ShoppingBag className="h-5 w-5" />
           </span>
           <div>
-            <p className="font-display text-xl text-[#502A2E]">Happiness Store</p>
+            <p className="font-display text-xl text-[#502A2E]">Prisha Crafts & Arts</p>
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#FF5278]">Admin studio</p>
           </div>
         </a>

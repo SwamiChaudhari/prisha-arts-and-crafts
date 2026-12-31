@@ -2,7 +2,7 @@
 
 ## Product intent & audience
 
-- "Happiness Store" — boutique e-commerce storefront; tagline "Things That Bring Happiness". Mobile-first, React + TypeScript + Tailwind, Vite.
+- "Prisha Crafts & Arts" — boutique e-commerce storefront; tagline "Things That Bring Happiness". Mobile-first, React + TypeScript + Tailwind, Vite.
 - Catalogue: 7 categories (Night lamps, Return gifts, Custom fridge magnet, Tiffins and bottles, Festive specials, Stationery, Kids corner), ~20 products with INR prices.
 - Indian audience, Pune dispatch; WhatsApp is the ordering path. M1 frontend UI/UX done; M2 Supabase integration done (Parts 1 & 2); M3 real WhatsApp group photos pending.
 - **M2 Part 2 shipped**: multi-item cart with persistent drawer, live weight-based shipping calculator, validated WhatsApp checkout.

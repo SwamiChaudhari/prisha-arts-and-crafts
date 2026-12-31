@@ -50,7 +50,7 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 border-b border-[#FFD6DC] bg-[#FFF8F9]/95 backdrop-blur-md">
       <div className="mx-auto flex min-h-[82px] max-w-[1480px] items-center gap-4 px-4 py-3 sm:px-7 lg:gap-8 lg:px-10">
-        <a href="#top" className="flex min-w-0 shrink-0 items-center gap-3" aria-label="Happiness Store home">
+        <a href="#top" className="flex min-w-0 shrink-0 items-center gap-3" aria-label="Prisha Crafts & Arts home">
           <LogoMark size="md" />
           <div className="hidden min-[420px]:block">
             <p className="font-display text-[19px] leading-none text-[#502A2E]">Happiness</p>
