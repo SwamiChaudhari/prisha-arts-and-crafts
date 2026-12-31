@@ -296,7 +296,7 @@ ON CONFLICT (slug) DO UPDATE SET
   updated_at = now();
 
 INSERT INTO public.store_settings (id, whatsapp_number, store_name, origin_city)
-VALUES (1, '919999999999', 'Prisha Crafts & Arts', 'Pune')
+VALUES (1, '917709191609', 'Prisha Crafts & Arts', 'Pune')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
