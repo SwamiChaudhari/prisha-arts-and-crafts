@@ -70,7 +70,7 @@ export function Header({
             type="search"
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search little joys..."
+            placeholder="Search Handmade Crafts..."
             aria-label="Search products"
             className="h-12 w-full rounded-full border border-[#F6D0D7] bg-white/85 pl-12 pr-12 text-sm text-[#502A2E] shadow-[0_4px_14px_rgba(255,111,142,0.05)] outline-none transition placeholder:text-[#9b7c82] focus:border-[#FF6F8E] focus:ring-4 focus:ring-[#FF6F8E]/10"
           />
