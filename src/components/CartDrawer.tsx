@@ -4,7 +4,7 @@ import type { ShippingSlab, StoreSettings } from '@/types/product';
 import type { CartItem } from '@/hooks/useCart';
 import { getColorHex } from '@/utils/colors';
 
-const DEFAULT_WHATSAPP_NUMBER = '918483881691';
+const DEFAULT_WHATSAPP_NUMBER = '917709191609';
 
 interface CartDrawerProps {
   open: boolean;
