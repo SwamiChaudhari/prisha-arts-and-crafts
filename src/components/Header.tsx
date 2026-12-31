@@ -53,8 +53,8 @@ export function Header({
         <a href="#top" className="flex min-w-0 shrink-0 items-center gap-3" aria-label="Prisha Crafts & Arts home">
           <LogoMark size="md" />
           <div className="hidden min-[420px]:block">
-            <p className="font-display text-[19px] leading-none text-[#502A2E]">Happiness</p>
-            <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.32em] text-[#FF6F8E]">Store</p>
+            <p className="font-display text-[19px] leading-none text-[#502A2E]">Prisha</p>
+            <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.32em] text-[#FF6F8E]">Crafts & Arts</p>
           </div>
         </a>
 
